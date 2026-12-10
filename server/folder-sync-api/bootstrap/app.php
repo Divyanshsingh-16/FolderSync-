@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Storage\Exceptions\StorageException;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
 use App\Support\Http\Middleware\AssignRequestId;
 use App\Support\Http\Middleware\LogApiRequests;
@@ -80,6 +81,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return ProblemDetails::make($request, 404, 'not_found', 'Not found');
+        });
+
+        $exceptions->render(function (StorageException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ProblemDetails::make(
+                $request, $e->getCode() ?: 422, $e->errorCode, 'Storage operation failed', $e->getMessage(),
+            );
         });
 
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {

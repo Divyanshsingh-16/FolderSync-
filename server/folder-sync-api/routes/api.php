@@ -6,6 +6,8 @@ use App\Modules\Devices\Http\Controllers\Api\V1\DeviceController;
 use App\Modules\Identity\Http\Controllers\Api\V1\AuthController;
 use App\Modules\Identity\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Modules\Identity\Http\Controllers\Api\V1\PasswordResetController;
+use App\Modules\Storage\Http\Controllers\Api\V1\BackupJobController;
+use App\Modules\Storage\Http\Controllers\Api\V1\SnapshotController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\AcceptInvitationController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\TenantController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\TenantInvitationController;
@@ -44,6 +46,23 @@ Route::prefix('v1')->group(function () {
             Route::patch('{device:uuid}', [DeviceController::class, 'update']);
             Route::post('{device:uuid}/heartbeat', [DeviceController::class, 'heartbeat']);
             Route::delete('{device:uuid}', [DeviceController::class, 'destroy']);
+        });
+
+        Route::prefix('backup-jobs')->group(function () {
+            Route::post('/', [BackupJobController::class, 'store']);
+            Route::get('{job:uuid}', [BackupJobController::class, 'show']);
+            Route::post('{job:uuid}/chunks/check', [BackupJobController::class, 'checkChunks']);
+            Route::put('{job:uuid}/chunks/{sha256}', [BackupJobController::class, 'uploadChunk']);
+            Route::post('{job:uuid}/files', [BackupJobController::class, 'uploadWholeFile']);
+            Route::post('{job:uuid}/complete', [BackupJobController::class, 'complete']);
+        });
+
+        Route::prefix('snapshots')->group(function () {
+            Route::get('/', [SnapshotController::class, 'index']);
+            Route::get('{snapshot:uuid}', [SnapshotController::class, 'show']);
+            Route::get('{snapshot:uuid}/files', [SnapshotController::class, 'files']);
+            Route::get('{snapshot:uuid}/files/{file}/download', [SnapshotController::class, 'download'])->whereNumber('file');
+            Route::get('{snapshot:uuid}/chunks/{sha256}', [SnapshotController::class, 'chunk']);
         });
 
         Route::prefix('tenants/{tenant:uuid}')->middleware('tenant')->group(function () {
