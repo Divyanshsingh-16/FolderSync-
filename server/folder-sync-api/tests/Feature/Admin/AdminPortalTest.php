@@ -24,6 +24,17 @@ class AdminPortalTest extends TestCase
         $this->useStatefulApi();
     }
 
+    public function test_staff_assign_command_is_registered_and_assigns_a_role(): void
+    {
+        [$user] = $this->createCustomer();
+
+        $this->artisan('staff:assign', ['email' => $user->email, 'role' => 'admin'])
+            ->expectsOutputToContain('Granted admin staff role')
+            ->assertSuccessful();
+
+        $this->assertSame('admin', StaffMember::where('user_id', $user->id)->firstOrFail()->role);
+    }
+
     public function test_non_staff_user_is_refused_admin_access(): void
     {
         [$user] = $this->createCustomer();

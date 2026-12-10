@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Admin\Console\Commands\AssignStaffRole;
 use App\Modules\Admin\Enums\StaffRole;
 use App\Modules\Billing\Models\Subscription;
 use App\Modules\Billing\Policies\SubscriptionPolicy;
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([AssignStaffRole::class]);
+        }
+
         Gate::define('accessAdmin', fn (User $user): bool => $user->staffMembership !== null);
         Gate::define('manageAdmin', fn (User $user): bool => StaffRole::tryFrom(
             (string) $user->staffMembership?->role,
