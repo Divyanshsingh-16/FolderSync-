@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Billing\Http\Controllers\Api\V1\BillingController;
+use App\Modules\Billing\Http\Controllers\Api\V1\BillingWebhookController;
 use App\Modules\Billing\Http\Controllers\Api\V1\PlanController;
 use App\Modules\Billing\Http\Controllers\Api\V1\SubscriptionController;
 use App\Modules\Devices\Http\Controllers\Api\V1\DeviceController;
@@ -25,6 +27,9 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/forgot-password', [PasswordResetController::class, 'send'])->middleware('throttle:auth');
     Route::post('auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:auth');
 
+    // Provider-signed webhooks are public; verification happens in the controller.
+    Route::post('billing/webhooks/{provider}', BillingWebhookController::class);
+
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::patch('auth/me', [AuthController::class, 'updateProfile']);
@@ -42,6 +47,11 @@ Route::prefix('v1')->group(function () {
         Route::post('tenants', [TenantController::class, 'store']);
         Route::get('plans', [PlanController::class, 'index']);
         Route::get('subscription', [SubscriptionController::class, 'show']);
+        Route::post('billing/checkout', [BillingController::class, 'checkout']);
+        Route::post('billing/cancel', [BillingController::class, 'cancel']);
+        Route::post('billing/resume', [BillingController::class, 'resume']);
+        Route::get('billing/payments', [BillingController::class, 'payments']);
+        Route::get('billing/events', [BillingController::class, 'events']);
 
         Route::prefix('devices')->group(function () {
             Route::post('register', [DeviceController::class, 'register'])->middleware('throttle:auth');

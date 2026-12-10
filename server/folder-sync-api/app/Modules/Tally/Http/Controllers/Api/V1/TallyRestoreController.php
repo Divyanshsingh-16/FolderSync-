@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tally\Http\Controllers\Api\V1;
 
+use App\Modules\Billing\Services\EntitlementService;
 use App\Modules\Devices\Models\Device;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Exceptions\StorageException;
@@ -28,6 +29,7 @@ final class TallyRestoreController
         private readonly ActiveTenantResolver $tenants,
         private readonly RestoreService $restore,
         private readonly RestoreDownloadService $downloads,
+        private readonly EntitlementService $entitlements,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -44,6 +46,8 @@ final class TallyRestoreController
     {
         $tenant = $this->tenants->resolve($request->user());
         $this->authorizeRestore($tenant);
+        abort_unless($this->entitlements->allowsRestores($tenant), 403, 'The current plan does not allow restores.');
+
         $data = $request->validated();
         $snapshot = BackupSnapshot::where('tenant_id', $tenant->id)
             ->where('uuid', $data['snapshot_uuid'])

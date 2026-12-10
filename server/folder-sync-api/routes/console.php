@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Billing\Jobs\ExpireGracePeriods;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -21,4 +22,9 @@ Schedule::command('storage:apply-retention')
 Schedule::command('storage:collect-garbage')
     ->dailyAt('03:00')
     ->withoutOverlapping(60)
+    ->onOneServer();
+
+Schedule::job(ExpireGracePeriods::class)
+    ->dailyAt('01:30')
+    ->withoutOverlapping(30)
     ->onOneServer();

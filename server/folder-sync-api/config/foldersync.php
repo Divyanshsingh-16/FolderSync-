@@ -10,6 +10,24 @@ return [
 
     'device_token_ttl_minutes' => (int) env('FS_DEVICE_TOKEN_TTL', 60),
 
+    'billing' => [
+        'default_provider' => env('FS_BILLING_PROVIDER', 'razorpay'),
+        'grace_days' => (int) env('FS_BILLING_GRACE_DAYS', 3),
+        'invoice_prefix' => env('FS_INVOICE_PREFIX', 'FS'),
+        'providers' => [
+            'razorpay' => [
+                'key_id' => env('RAZORPAY_KEY_ID'),
+                'key_secret' => env('RAZORPAY_KEY_SECRET'),
+                'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+            ],
+            'stripe' => [
+                'key' => env('STRIPE_KEY'),
+                'secret' => env('STRIPE_SECRET'),
+                'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+            ],
+        ],
+    ],
+
     'rate_limits' => [
         'auth' => (int) env('FS_RATE_LIMIT_AUTH', 10),
         'api' => (int) env('FS_RATE_LIMIT_API', 300),
@@ -102,6 +120,45 @@ return [
             'interval' => 'monthly',
             'features' => ['backup' => true, 'restore' => true, 'priority_support' => true, 'staff_admin' => true],
             'sort_order' => 3,
+        ],
+        [
+            'code' => 'starter_yearly',
+            'name' => 'Starter (annual)',
+            'storage_bytes' => 5 * 1024 * 1024 * 1024,
+            'max_devices' => 2,
+            'max_backup_sets' => 5,
+            'retention_days' => 30,
+            'price' => 9990.00,
+            'currency' => 'INR',
+            'interval' => 'yearly',
+            'features' => ['backup' => true, 'restore' => true],
+            'sort_order' => 11,
+        ],
+        [
+            'code' => 'professional_yearly',
+            'name' => 'Professional (annual)',
+            'storage_bytes' => 50 * 1024 * 1024 * 1024,
+            'max_devices' => 10,
+            'max_backup_sets' => 50,
+            'retention_days' => 180,
+            'price' => 39990.00,
+            'currency' => 'INR',
+            'interval' => 'yearly',
+            'features' => ['backup' => true, 'restore' => true, 'priority_support' => true],
+            'sort_order' => 12,
+        ],
+        [
+            'code' => 'business_yearly',
+            'name' => 'Business (annual)',
+            'storage_bytes' => 250 * 1024 * 1024 * 1024,
+            'max_devices' => 50,
+            'max_backup_sets' => 500,
+            'retention_days' => 365,
+            'price' => 129990.00,
+            'currency' => 'INR',
+            'interval' => 'yearly',
+            'features' => ['backup' => true, 'restore' => true, 'priority_support' => true, 'staff_admin' => true],
+            'sort_order' => 13,
         ],
     ],
 ];

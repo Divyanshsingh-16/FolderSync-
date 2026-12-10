@@ -3,6 +3,7 @@
 namespace App\Modules\Tally\Services;
 
 use App\Models\User;
+use App\Modules\Billing\Services\EntitlementService;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Enums\BackupJobStatus;
 use App\Modules\Storage\Exceptions\StorageException;
@@ -16,6 +17,8 @@ use Illuminate\Support\Str;
 
 final class TallyBackupService
 {
+    public function __construct(private readonly EntitlementService $entitlements) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -27,9 +30,7 @@ final class TallyBackupService
     ): BackupJob {
         abort_unless($company->tenant_id === $tenant->id, 404);
 
-        $subscription = $tenant->subscription()->first();
-
-        if ($subscription !== null && ! $subscription->allowsNewBackups()) {
+        if (! $this->entitlements->allowsBackups($tenant)) {
             throw new StorageException('The subscription does not allow new backups.', 'subscription_inactive', 403);
         }
 

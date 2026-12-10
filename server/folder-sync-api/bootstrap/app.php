@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Billing\Exceptions\BillingException;
 use App\Modules\Storage\Exceptions\StorageException;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
 use App\Support\Http\Middleware\AssignRequestId;
@@ -81,6 +82,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return ProblemDetails::make($request, 404, 'not_found', 'Not found');
+        });
+
+        $exceptions->render(function (BillingException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return ProblemDetails::make(
+                $request, $e->getCode() ?: 422, $e->errorCode, 'Billing operation failed', $e->getMessage(),
+            );
         });
 
         $exceptions->render(function (StorageException $e, Request $request) {

@@ -18,14 +18,19 @@ class Payment extends Model
     protected $fillable = [
         'tenant_id',
         'subscription_id',
+        'plan_id',
         'provider',
         'provider_payment_id',
+        'provider_event_id',
         'invoice_number',
         'amount',
         'currency',
         'status',
         'method',
+        'failure_reason',
         'paid_at',
+        'period_start',
+        'period_end',
     ];
 
     protected function casts(): array
@@ -34,6 +39,8 @@ class Payment extends Model
             'amount' => 'decimal:2',
             'status' => PaymentStatus::class,
             'paid_at' => 'datetime',
+            'period_start' => 'datetime',
+            'period_end' => 'datetime',
         ];
     }
 
@@ -45,5 +52,10 @@ class Payment extends Model
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(Subscription::class);
+    }
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
     }
 }

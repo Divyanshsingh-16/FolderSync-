@@ -27,6 +27,8 @@ class Subscription extends Model
         'current_period_end',
         'trial_ends_at',
         'cancel_at_period_end',
+        'grace_until',
+        'canceled_at',
     ];
 
     protected function casts(): array
@@ -37,6 +39,8 @@ class Subscription extends Model
             'current_period_end' => 'datetime',
             'trial_ends_at' => 'datetime',
             'cancel_at_period_end' => 'boolean',
+            'grace_until' => 'datetime',
+            'canceled_at' => 'datetime',
         ];
     }
 
@@ -60,8 +64,24 @@ class Subscription extends Model
         return $this->hasOne(StorageUsage::class, 'tenant_id', 'tenant_id');
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(SubscriptionEvent::class);
+    }
+
+    /**
+     * A failed payment enters a grace period. During grace, new backups remain
+     * allowed so a temporary payment failure cannot put recent data at risk;
+     * restores are always available. Expired subscriptions are never purged.
+     */
     public function allowsNewBackups(): bool
     {
-        return $this->status->allowsNewBackups();
+        if ($this->status->allowsNewBackups()) {
+            return true;
+        }
+
+        return $this->status === SubscriptionStatus::PastDue
+            && $this->grace_until !== null
+            && $this->grace_until->isFuture();
     }
 }
