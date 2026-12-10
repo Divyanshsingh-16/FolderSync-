@@ -74,6 +74,9 @@ exist in `desktop/src`. It does not redesign them.
 
 ## 3. Evidence template (copy for each item)
 
+Use `docs/windows-test-evidence.md` to record results. It contains one section for each
+test P2-01 through P2-15. A test without a matching evidence section is not complete.
+
 ```text
 Test ID:            P2-01
 Date / time:
@@ -133,6 +136,10 @@ Remove-Service -Name $service
 sc.exe qc $service   # should report not found
 ```
 
+This is a **manual registration used only for isolated service validation**. It is not the
+production installation path. P2-13/P2-14 validate registration performed by the chosen
+installer, which is the authoritative deployment method.
+
 Pass: install, start and clean removal succeed; service name and start type are correct.
 
 ### P2-04 — Verify auto-start
@@ -181,12 +188,22 @@ The `-l` switch shows the full DACL/SACL; `-v` adds integrity levels. An alterna
 programmatic check is `Get-NtNamedPipeFile "\Device\NamedPipe\foldersync-worker"` from
 the NtObjectManager PowerShell module.
 
+Record the Windows identity and SID for each test principal:
+
+```powershell
+whoami /user
+Get-LocalUser | Select-Object Name,SID,Enabled
+```
+
 Then attempt an IPC `ping` from WPF as:
 - the service's configured user — expected allowed;
 - a standard user who is **intentionally** in the ACL — expected allowed;
 - a standard user who is not in the ACL — expected denied.
 
-Record the ACL output and all three connection outcomes. Do not add `Everyone`,
+Actual connection evidence must include, for every attempt: the account name and SID,
+the client process (`FolderSync.App`), the pipe path `\\.\pipe\<PipeName>`, the timestamp,
+the result (allowed/denied), and the exact error text when denied. A screenshot of the
+WPF result or a test-client output is required. Do not add `Everyone`,
 `Authenticated Users` or Anonymous logon to the pipe.
 
 Pass: only intended identities connect; no ACL weakened. If an intended standard user
@@ -197,14 +214,17 @@ and add an automated test before fixing.
 ### P2-07 — DPAPI credential protection
 
 1. Sign in via WPF so the worker stores the token.
-2. Locate the SQLite setting row:
+2. Inspect the SQLite setting row **without printing the full value**:
 
 ```powershell
-sqlite3 C:\ProgramData\FolderSync\worker.db "SELECT value FROM settings WHERE key='access_token';"
+sqlite3 C:\ProgramData\FolderSync\worker.db "SELECT substr(value,1,8) || '…[' || length(value) || ' chars]' FROM settings WHERE key='access_token';"
 ```
 
-3. Confirm the value is base64 ciphertext, not plaintext.
-4. Reboot and confirm the worker can still call the API.
+3. Classify the stored value by format and length only. Confirm it is not plaintext
+   (for example, it does not contain the token prefix or a readable email/password).
+   Do not copy the token or the complete ciphertext into notes, tickets or screenshots.
+4. Reboot and confirm the worker can still call the API; record only the success/failure
+   result, never the token.
 
 **Security implications to record:** `DataProtectionScope.LocalMachine` derives the
 DPAPI master key from the machine account, not from the interactive user. Consequences:
@@ -300,21 +320,55 @@ Get-FileHash <original> -Algorithm SHA256
 Get-FileHash <restored> -Algorithm SHA256
 ```
 
-Pass: file hashes equal; original untouched; Tally opens the restored company and all
+Record the two verification layers separately:
+
+- **File-integrity verification:** original and restored SHA-256 values, `X-Restored-Sha256`
+  header, chunk/file counts and snapshot UUID.
+- **Tally application-level recovery verification:** Tally version, company opened,
+  trial balance, sampled ledger balance, voucher count, verification utility output and
+  screenshots. A matching hash alone is not application-level recovery.
+
+Pass: both layers pass; original untouched; Tally opens the restored company and all
 baseline values match; restore record shows `verification_result = passed` and
 `original_preserved = true` for alternate-location restore.
 
 ### P2-13 — Self-contained installer
 
 No installer project exists. Choose and document the technology (MSIX/WiX/advanced installer),
-then produce a signed installer containing both published applications and service
-registration steps.
+then produce a signed installer containing both published applications and **installer-owned**
+service registration. This differs from P2-03: P2-03 uses `New-Service` manually only to
+validate the worker in isolation; P2-13 validates the production registration path.
 
-Pass: silent install succeeds on a clean Windows machine; binaries and service are present.
+Start from a clean service-registration state:
+
+```powershell
+sc.exe qc FolderSyncWorker    # must report not found before running the installer
+```
+
+If a service already exists (for example from P2-03), remove it with the documented
+uninstall procedure and record the `sc qc` output before installing.
+
+Verify and record:
+
+```powershell
+Get-AuthenticodeSignature C:\FolderSync\publish\FolderSync-Setup.exe | Format-List *
+Get-FileHash C:\FolderSync\publish\FolderSync-Setup.exe -Algorithm SHA256
+```
+
+Evidence fields: signature status, signing certificate subject, certificate thumbprint,
+timestamp/signing time, timestamp authority, installer SHA-256, and the pre-install
+`sc qc` result.
+
+Pass: signature status `Valid`, trusted certificate with recorded thumbprint and
+timestamp; silent install succeeds from a clean registration state; binaries and service
+are registered by the installer.
 
 ### P2-14 — Installation, upgrade and uninstallation
 
-1. Install v1 → configure folder/token → upgrade to v2 → verify service and SQLite state.
+0. Confirm clean service-registration state with `sc.exe qc FolderSyncWorker` (not found).
+   If present, remove it first with the documented uninstall procedure.
+1. Install v1 via the installer → configure folder/token → upgrade to v2 → verify service
+   and SQLite state.
 2. Uninstall → verify service removed, binaries removed, customer data intentionally retained.
 
 Pass: upgrade preserves configuration; uninstall is clean and does not destroy backups.
@@ -368,7 +422,7 @@ P2-13 and record the decision here.
 
 | Criterion | Requirement |
 |---|---|
-| Signature | Signed with a controlled code-signing certificate; timestamped signature |
+| Signature | Signed with a controlled code-signing certificate; signature status `Valid`; certificate thumbprint and RFC3161 timestamp recorded |
 | Payload | Self-contained .NET 10 output for `win-x64` (and `win-arm64` if supported) |
 | Service registration | Creates `FolderSyncWorker` with the reviewed account and `Automatic` start; no ACL weakening |
 | Configuration | Writes `appsettings.json` with reviewed `ApiBaseUrl`, `DatabasePath`, `PipeName`; no secrets in the installer |
