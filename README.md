@@ -23,15 +23,20 @@ Commercial, multi-tenant cloud backup and recovery for Tally Prime / Tally ERP 9
 
 ## Documentation
 
-- [Architecture overview](docs/architecture/overview.md)
-- [Data model](docs/architecture/data-model.md)
-- [Backup protocol](docs/architecture/backup-protocol.md)
-- [Storage and garbage collection](docs/architecture/storage-and-gc.md)
-- [Security model](docs/architecture/security.md)
-- [Tally backup strategy](docs/architecture/tally-strategy.md)
-- [API conventions](docs/api/conventions.md)
-- [Development roadmap](docs/roadmap.md)
-- [Architecture decision records](docs/adr/)
+Start with the [documentation index](docs/README.md).
+
+Primary design documents:
+
+- [System architecture](docs/system-architecture.md)
+- [Database design](docs/database-design.md)
+- [API specification](docs/api-specification.md)
+- [Desktop architecture](docs/desktop-architecture.md)
+- [Backup engine design](docs/backup-engine-design.md)
+- [Storage architecture](docs/storage-architecture.md)
+- [Security architecture](docs/security-architecture.md)
+- [Development roadmap](docs/development-roadmap.md)
+
+Supporting documents: [architecture overview](docs/architecture/overview.md), [API conventions](docs/api/conventions.md), [ADRs](docs/adr/), and the condensed [phase roadmap](docs/roadmap.md).
 
 ## Development
 
