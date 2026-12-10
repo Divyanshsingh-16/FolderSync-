@@ -18,6 +18,8 @@ export function RestoresPage() {
   const [warned, setWarned] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fileId, setFileId] = useState('')
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -41,6 +43,25 @@ export function RestoresPage() {
     }
   }
 
+  async function requestDownload(restoreUuid: string) {
+    const id = Number(fileId)
+    if (!Number.isInteger(id) || id <= 0) {
+      setError('Enter a valid numeric file ID from the snapshot file list.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setDownloadUrl(null)
+    try {
+      const response = await api.restoreDownloadToken(restoreUuid, id)
+      setDownloadUrl(response.data.url)
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Unable to create a download link.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (state.loading) return <LoadingState />
   if (state.error || !state.data) return <ErrorState message={state.error ?? 'No restores.'} onRetry={state.reload} />
 
@@ -48,6 +69,13 @@ export function RestoresPage() {
     <>
       <PageHeader title="Restore management" description="Restores are hash-verified and never overwrite the original without your confirmation." />
       {error ? <div className="mb-4"><ErrorState message={error} /></div> : null}
+      {downloadUrl ? (
+        <Card className="mb-6">
+          <h2 className="mb-2 text-base font-semibold">Single-use download link</h2>
+          <p className="mb-2 break-all text-xs text-muted">{downloadUrl}</p>
+          <a href={downloadUrl} className="text-brand underline">Download verified file</a>
+        </Card>
+      ) : null}
 
       <Card className="mb-6">
         <h2 className="mb-4 text-base font-semibold">Start a restore</h2>
@@ -67,6 +95,7 @@ export function RestoresPage() {
             </select>
           </label>
           <Field label="Target folder" value={targetPath} onChange={(event) => setTargetPath(event.target.value)} required />
+          <Field label="File ID for download (optional)" type="number" value={fileId} onChange={(event) => setFileId(event.target.value)} />
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Mode</span>
             <select value={mode} onChange={(event) => setMode(event.target.value)} className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm">
@@ -93,7 +122,7 @@ export function RestoresPage() {
       <Card>
         <h2 className="mb-4 text-base font-semibold">Restore history</h2>
         {state.data.restores.length === 0 ? <p className="text-sm text-muted">No restores have been requested.</p> : (
-          <Table headings={['Snapshot', 'Mode', 'Target', 'Status', 'Verification', 'Original preserved', 'Completed']}>
+          <Table headings={['Snapshot', 'Mode', 'Target', 'Status', 'Verification', 'Original preserved', 'Completed', '']}>
             {state.data.restores.map((restore) => (
               <tr key={restore.uuid}>
                 <td className="py-2 pr-4 font-mono text-xs">{restore.snapshot_uuid?.slice(0, 8) ?? '—'}</td>
@@ -103,6 +132,9 @@ export function RestoresPage() {
                 <td className="py-2 pr-4">{restore.verification_result}</td>
                 <td className="py-2 pr-4">{restore.original_preserved ? 'Yes' : 'No'}</td>
                 <td className="py-2">{formatDate(restore.completed_at)}</td>
+                <td className="py-2">
+                  <Button variant="secondary" disabled={busy} onClick={() => void requestDownload(restore.uuid)}>Get download link</Button>
+                </td>
               </tr>
             ))}
           </Table>

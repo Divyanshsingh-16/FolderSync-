@@ -49,6 +49,19 @@ class FolderBackupTest extends TestCase
             ->assertJsonMissingPath('data.0.path');
     }
 
+    public function test_folder_config_can_be_partially_updated(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Backup);
+
+        $this->patchJson('/api/v1/folders/'.$config->uuid, ['enabled' => false])
+            ->assertOk()
+            ->assertJsonPath('data.enabled', false);
+
+        $this->assertFalse($config->fresh()->enabled);
+    }
+
     public function test_backup_mode_folder_starts_a_backup_job(): void
     {
         [$user, $tenant] = $this->createCustomer();

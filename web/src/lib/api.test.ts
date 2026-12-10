@@ -41,6 +41,23 @@ describe('api client', () => {
     expect((init?.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('test token')
   })
 
+  it('creates a folder configuration through the API', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () => JSON.stringify({ data: { uuid: 'folder-1', name: 'Docs', mode: 'backup' } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await api.createFolder({ name: 'Docs', path: 'C:\\Docs', mode: 'backup' })
+
+    expect(response.data.uuid).toBe('folder-1')
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(String(url)).toContain('/api/v1/folders')
+    expect(init?.method).toBe('POST')
+  })
+
   it('throws ApiError with the server code', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,

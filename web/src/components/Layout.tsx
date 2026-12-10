@@ -10,6 +10,8 @@ const links = [
   { to: '/payments', label: 'Payment history' },
   { to: '/devices', label: 'Computers' },
   { to: '/tally-history', label: 'Tally backups' },
+  { to: '/schedules', label: 'Backup schedules' },
+  { to: '/folders', label: 'Folder configuration' },
   { to: '/folder-history', label: 'Folder backups' },
   { to: '/restores', label: 'Restores' },
   { to: '/storage', label: 'Storage usage' },

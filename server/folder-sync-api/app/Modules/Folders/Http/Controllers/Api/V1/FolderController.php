@@ -7,6 +7,7 @@ use App\Modules\Folders\Enums\ConflictResolution;
 use App\Modules\Folders\Http\Requests\ResolveConflictRequest;
 use App\Modules\Folders\Http\Requests\StartFolderSyncRequest;
 use App\Modules\Folders\Http\Requests\StoreFolderConfigRequest;
+use App\Modules\Folders\Http\Requests\UpdateFolderConfigRequest;
 use App\Modules\Folders\Http\Resources\FolderConfigResource;
 use App\Modules\Folders\Http\Resources\FolderDeletionResource;
 use App\Modules\Folders\Http\Resources\FolderSyncConflictResource;
@@ -85,7 +86,7 @@ final class FolderController
         return new FolderConfigResource($this->config($tenant->id, $folderUuid)->load('device'));
     }
 
-    public function update(StoreFolderConfigRequest $request, string $folderUuid): FolderConfigResource
+    public function update(UpdateFolderConfigRequest $request, string $folderUuid): FolderConfigResource
     {
         $tenant = $this->tenants->resolve($request->user());
         Gate::authorize('operateBackups', $tenant);

@@ -47,6 +47,50 @@ export interface Subscription {
   cancel_at_period_end: boolean
 }
 
+export interface FolderConfig {
+  uuid: string
+  name: string
+  device_uuid: string | null
+  mode: 'backup' | 'sync'
+  include_rules: string[]
+  exclude_rules: string[]
+  extension_filters: string[]
+  conflict_policy: string
+  enabled: boolean
+  cron_expression: string | null
+  timezone: string
+  next_run_at: string | null
+  last_run_at: string | null
+}
+
+export interface FolderSyncConflict {
+  uuid: string
+  relative_path: string
+  local_sha256: string | null
+  remote_sha256: string | null
+  resolution: string | null
+  resolved_at: string | null
+  created_at: string
+}
+
+export interface BackupSchedule {
+  uuid: string
+  cron_expression: string
+  timezone: string
+  capture_method: string
+  enabled: boolean
+  next_run_at: string | null
+  last_run_at: string | null
+  device_uuid: string | null
+}
+
+export interface RestoreDownloadToken {
+  provider?: string
+  token: string
+  url: string
+  expires_at: string
+}
+
 export interface Device {
   uuid: string
   name: string

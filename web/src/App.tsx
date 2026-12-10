@@ -9,8 +9,10 @@ import { AdminOverviewPage } from './pages/admin/AdminOverviewPage'
 import { AdminPlansPage } from './pages/admin/AdminPlansPage'
 import { AdminRetentionPage } from './pages/admin/AdminRetentionPage'
 import { AdminSubscriptionsPage } from './pages/admin/AdminSubscriptionsPage'
+import { BackupSchedulesPage } from './pages/BackupSchedulesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DevicesPage } from './pages/DevicesPage'
+import { FolderConfigsPage } from './pages/FolderConfigsPage'
 import { FolderHistoryPage } from './pages/FolderHistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { PaymentsPage } from './pages/PaymentsPage'
@@ -34,6 +36,8 @@ export default function App() {
         <Route path="/payments" element={<PaymentsPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/tally-history" element={<TallyHistoryPage />} />
+        <Route path="/schedules" element={<BackupSchedulesPage />} />
+        <Route path="/folders" element={<FolderConfigsPage />} />
         <Route path="/folder-history" element={<FolderHistoryPage />} />
         <Route path="/restores" element={<RestoresPage />} />
         <Route path="/storage" element={<StoragePage />} />

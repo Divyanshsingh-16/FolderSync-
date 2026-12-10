@@ -12,11 +12,24 @@ export function AdminCustomersPage() {
   const [applied, setApplied] = useState({ q: '', status: '' })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [detail, setDetail] = useState<AdminCustomer | null>(null)
 
   const state = useApi<Paginated<AdminCustomer>>(
     async () => api.adminCustomers({ q: applied.q, status: applied.status, per_page: 25 }),
     [applied.q, applied.status],
   )
+
+  async function showDetails(customer: AdminCustomer) {
+    setBusy(customer.uuid)
+    setError(null)
+    try {
+      setDetail((await api.adminCustomer(customer.uuid)).data)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to load customer details.')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   async function action(customer: AdminCustomer, type: 'suspend' | 'reactivate') {
     if (type === 'suspend' && !window.confirm(`Suspend ${customer.name}? New backups will stop.`)) return
@@ -46,6 +59,21 @@ export function AdminCustomersPage() {
       <PageHeader title="Customers" description="Workspace status, subscription and storage. No customer file contents are available here." />
       {error ? <div className="mb-4"><ErrorState message={error} /></div> : null}
 
+      {detail ? (
+        <Card className="mb-6">
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-base font-semibold">{detail.name}</h2>
+              <p className="mt-1 text-sm text-muted">{detail.slug} · {detail.timezone}</p>
+              <p className="mt-1 text-sm">Owner: {detail.owner?.email ?? '—'} · Status: {detail.status}</p>
+              <p className="mt-1 text-sm">Subscription: {detail.subscription?.plan ?? '—'} ({detail.subscription?.status ?? '—'})</p>
+              <p className="mt-1 text-sm">Storage: {formatBytes(detail.usage?.used_bytes ?? 0)} · Devices: {detail.devices} · Snapshots: {detail.snapshots}</p>
+            </div>
+            <Button variant="secondary" onClick={() => setDetail(null)}>Close</Button>
+          </div>
+        </Card>
+      ) : null}
+
       <Card className="mb-6">
         <form onSubmit={search} className="flex flex-wrap items-end gap-4">
           <Field label="Search name, slug or email" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -74,6 +102,7 @@ export function AdminCustomersPage() {
               <td className="py-2 pr-4">{customer.devices}</td>
               <td className="py-2 pr-4"><Badge status={customer.status} /></td>
               <td className="py-2">
+                <Button variant="secondary" disabled={busy === customer.uuid} onClick={() => void showDetails(customer)}>Details</Button>
                 {customer.status === 'suspended' ? (
                   <Button variant="secondary" disabled={busy === customer.uuid} onClick={() => void action(customer, 'reactivate')}>Reactivate</Button>
                 ) : (

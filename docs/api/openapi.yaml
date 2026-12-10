@@ -3,9 +3,13 @@ info:
   title: FolderSync Cloud API
   version: 1.0.0
   description: |
-    REST API for FolderSync Cloud. Phase 1 covers identity, tenancy, devices, and
-    billing foundations. Backup upload, snapshots, and restores are documented in
-    `docs/api-specification.md` but are not implemented yet.
+    REST API for FolderSync Cloud. This file describes the Phase 1 baseline only.
+    The implemented API also includes backup upload/chunks/snapshots/restores,
+    Tally companies/schedules/backups, general folder configurations and sync,
+    Razorpay/Stripe billing endpoints, and a staff-only admin API.
+
+    Authoritative endpoint inventory: `php artisan route:list --path=api/v1`.
+    See `docs/current-project-audit.md` for the verified endpoint status and gaps.
   contact:
     name: FolderSync Engineering
     email: dev@foldersync.local

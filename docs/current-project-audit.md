@@ -94,17 +94,18 @@ Evidence from `web/src/lib/api.ts`:
 - Admin retention page is read-only; backend has no retention update endpoint.
 - Admin cannot create customers or plans; only edit plan limits.
 
-### Current local integration blocker
+### Local integration status — RESOLVED
 
-- `web/.env.local` does **not** exist. The client therefore defaults to
-  `http://localhost:8000`.
-- Port 8000 is occupied by a Python `uvicorn` process (observed PID 69852), which returns
-  `404 {"detail":"Not Found"}` and no CORS headers. This explains the browser error:
-  `CORS header 'Access-Control-Allow-Origin' missing`.
-- `config/cors.php` still uses exact `allowed_origins` from `FRONTEND_URL`; the recommended
-  `allowed_origins_patterns` change for arbitrary local ports has **not** been applied.
-- `.env` has `SANCTUM_STATEFUL_DOMAINS=localhost:5173,localhost:8000,127.0.0.1:5173`;
-  it does not include `localhost:8001`.
+- `web/.env.local` now exists with `VITE_API_BASE_URL=http://localhost:8001`.
+- Laravel runs on port 8001; port 8000 is still occupied by an unrelated Python
+  `uvicorn` process but is no longer used by the portal.
+- `config/cors.php` still uses the exact `allowed_origins` value from `FRONTEND_URL`
+  (`http://localhost:5173`), which matches the actual browser origin, so no regex
+  pattern change was required. `SANCTUM_STATEFUL_DOMAINS` includes `localhost:5173`,
+  which is the stateful origin Sanctum checks.
+- The user confirmed that login now works end-to-end in the browser.
+- Recommended P0 CORS wildcard patterns remain **unnecessary for this setup** and must
+  not be used in production.
 
 ## 5. Windows Worker Service status
 
@@ -154,9 +155,10 @@ was not exercised.
   `SubscriptionPolicy`.
 - Tally mutations require `operateBackups`; restore endpoints require `restoreData`.
 - Admin endpoints are behind `auth:sanctum` + `staff`; mutations require admin role.
-- `php artisan staff:assign --help` now works (registration fix committed), but no staff
-  user has been created in the current database — `staff:assign divyanshpratapsingh2004@gmail.com admin`
-  returned "No user with that email address exists."
+- `php artisan staff:assign --help` now works (registration fix committed). At audit time
+  no staff user had been created yet — `staff:assign divyanshpratapsingh2004@gmail.com admin`
+  returned "No user with that email address exists." After the login fix the user should
+  rerun the command and verify with the staff-role tinker query.
 
 ## 9. Test results obtained by rerunning commands
 
@@ -218,23 +220,25 @@ interrupted-run recovery, admin RBAC and audit logging.
 
 ## 12. Prioritized next-step implementation plan
 
-### P0 — Fix local integration (blocking)
-1. Apply development CORS patterns in `config/cors.php` and add `localhost:*` /
-   `127.0.0.1:*` to `SANCTUM_STATEFUL_DOMAINS`.
-2. Create `web/.env.local` with `VITE_API_BASE_URL=http://localhost:8001`.
-3. Stop the stray Vite process (observed PID 88288) and restart `npm run dev`.
-4. Start Laravel with `php artisan serve --host=localhost --port=8001`.
-5. Verify `curl -i -H 'Origin: http://localhost:5173' http://localhost:8001/sanctum/csrf-cookie`
-   returns 204 with `XSRF-TOKEN` and `Access-Control-Allow-Origin`.
-6. Register a user, assign staff via `php artisan staff:assign <email> admin`, and test
-   customer and admin workflows end-to-end.
+### P0 — Fix local integration — COMPLETED
+1. ~~Apply development CORS patterns~~ — not needed: exact origin `http://localhost:5173`
+   matches the browser and `SANCTUM_STATEFUL_DOMAINS` already includes it.
+2. ~~Create `web/.env.local`~~ — done: `VITE_API_BASE_URL=http://localhost:8001`.
+3. ~~Restart Vite / start Laravel on 8001~~ — done.
+4. ~~Verify CSRF and login~~ — confirmed working by the user.
+5. Remaining verification: assign staff via `php artisan staff:assign <email> admin`
+   and exercise the admin portal end-to-end.
 
-### P1 — Close frontend feature gaps
-7. Add web API methods and pages for folder configuration, schedules, manual backup
-   trigger, and the signed restore download flow.
-8. Consume `/admin/customers/{uuid}` in the admin UI.
-9. Add a retention update endpoint and UI if management is required.
-10. Refresh `docs/api/openapi.yaml` to match the implemented routes.
+### P1 — Close frontend feature gaps — COMPLETED (items 7, 8, 10)
+7. ~~Web API methods and pages~~ — done: `FolderConfigsPage`, `BackupSchedulesPage`,
+   manual Tally backup trigger in `TallyHistoryPage`, signed restore-download token
+   flow in `RestoresPage`, plus folder/schedule/backup API methods in `web/src/lib/api.ts`.
+   A partial-update request (`UpdateFolderConfigRequest`) was added to the backend so
+   enable/disable works with a PATCH containing only `enabled`.
+8. ~~Consume `/admin/customers/{uuid}`~~ — done: Details action in `AdminCustomersPage`.
+9. Retention update endpoint and UI remain optional/not implemented.
+10. ~~Refresh `docs/api/openapi.yaml`~~ — done: stale "not implemented" claim replaced
+    with the current scope and a pointer to `route:list` and this audit.
 
 ### P2 — Windows validation
 11. Run WPF and Worker on a real Windows 10/11 machine.
@@ -255,6 +259,8 @@ interrupted-run recovery, admin RBAC and audit logging.
 ## 13. Conclusion
 
 The codebase contains implemented source for all ten priority areas and passes all
-automated suites that were rerun. The dominant remaining risk is **lack of real
-environment verification**, plus a concrete local integration misconfiguration
-(port 8000 / CORS). No production readiness claim is made.
+automated suites that were rerun. The local port/CORS integration issue is resolved and
+browser login is confirmed working. The dominant remaining risk is **lack of real
+environment verification** (Windows runtime, Tally datasets, production infrastructure,
+recovery drills), plus the frontend feature gaps listed in P1. No production readiness
+claim is made.

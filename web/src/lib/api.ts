@@ -14,10 +14,14 @@ import type {
   BackupJob,
   BillingEvent,
   Checkout,
+  BackupSchedule,
   Device,
+  FolderConfig,
+  FolderSyncConflict,
   Payment,
   Plan,
   Restore,
+  RestoreDownloadToken,
   Snapshot,
   Subscription,
   TallyCompany,
@@ -189,6 +193,68 @@ export const api = {
   adminRetention: () => request<ApiList<Record<string, unknown>>>('/api/v1/admin/retention-policies'),
 
   adminPaymentStatistics: () => request<ApiItem<PaymentStatistics>>('/api/v1/admin/payment-statistics'),
+
+  folders: () => request<ApiList<FolderConfig>>('/api/v1/folders'),
+
+  createFolder: (payload: {
+    name: string
+    path: string
+    mode: 'backup' | 'sync'
+    include_rules?: string[]
+    exclude_rules?: string[]
+    extension_filters?: string[]
+    conflict_policy?: string
+    cron_expression?: string
+    timezone?: string
+  }) => request<ApiItem<FolderConfig>>('/api/v1/folders', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateFolder: (uuid: string, payload: Partial<FolderConfig>) =>
+    request<ApiItem<FolderConfig>>(`/api/v1/folders/${uuid}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
+  deleteFolder: (uuid: string) =>
+    request<Record<string, never>>(`/api/v1/folders/${uuid}`, { method: 'DELETE', body: '{}' }),
+
+  startFolderBackup: (uuid: string) =>
+    request<ApiItem<BackupJob>>(`/api/v1/folders/${uuid}/backups`, { method: 'POST', body: '{}' }),
+
+  folderVersions: (uuid: string) => request<ApiList<Snapshot>>(`/api/v1/folders/${uuid}/versions`),
+
+  folderConflicts: (uuid: string) => request<ApiList<FolderSyncConflict>>(`/api/v1/folders/${uuid}/conflicts`),
+
+  folderSyncRuns: (uuid: string) => request<ApiList<Record<string, unknown>>>(`/api/v1/folders/${uuid}/sync-runs`),
+
+  resolveConflict: (folderUuid: string, conflictUuid: string, resolution: string) =>
+    request<ApiItem<FolderSyncConflict>>(
+      `/api/v1/folders/${folderUuid}/conflicts/${conflictUuid}/resolve`,
+      { method: 'POST', body: JSON.stringify({ resolution }) },
+    ),
+
+  schedules: (companyUuid: string) =>
+    request<ApiList<BackupSchedule>>(`/api/v1/tally/companies/${companyUuid}/schedules`),
+
+  createSchedule: (companyUuid: string, payload: {
+    cron_expression: string
+    timezone: string
+    capture_method: string
+  }) => request<ApiItem<BackupSchedule>>(
+    `/api/v1/tally/companies/${companyUuid}/schedules`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  ),
+
+  startTallyBackup: (companyUuid: string, payload: {
+    capture_method: string
+    tally_closed_attested: boolean
+    activity_detected: boolean
+  }) => request<ApiItem<BackupJob>>(
+    `/api/v1/tally/companies/${companyUuid}/backups`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  ),
+
+  restoreDownloadToken: (restoreUuid: string, fileId: number) =>
+    request<ApiItem<RestoreDownloadToken>>(
+      `/api/v1/tally/restores/${restoreUuid}/download-tokens`,
+      { method: 'POST', body: JSON.stringify({ file_id: fileId }) },
+    ),
 }
 
 export { ApiError as ClientError }
