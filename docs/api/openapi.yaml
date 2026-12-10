@@ -1,0 +1,714 @@
+openapi: 3.1.0
+info:
+  title: FolderSync Cloud API
+  version: 1.0.0
+  description: |
+    REST API for FolderSync Cloud. Phase 1 covers identity, tenancy, devices, and
+    billing foundations. Backup upload, snapshots, and restores are documented in
+    `docs/api-specification.md` but are not implemented yet.
+  contact:
+    name: FolderSync Engineering
+    email: dev@foldersync.local
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+  - url: https://api.foldersync.cloud/api/v1
+    description: Production
+security:
+  - bearerAuth: []
+  - sessionAuth: []
+tags:
+  - name: Auth
+  - name: Tenancy
+  - name: Devices
+  - name: Billing
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a customer and create their first workspace
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with a browser session
+      description: Requires a stateful Sanctum session and a matching Origin header.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                remember: { type: boolean }
+      responses:
+        '200':
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/token:
+    post:
+      tags: [Auth]
+      summary: Issue a short-lived desktop bootstrap token
+      description: The token has only the `device:register` ability and must be exchanged at `/devices/register`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, device_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Bootstrap token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, user, expires_in_seconds]
+                properties:
+                  token: { type: string, description: Plaintext token, returned once }
+                  user:
+                    $ref: '#/components/schemas/User'
+                  expires_in_seconds: { type: integer }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Send a password reset link
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Always returns the same message, whether the account exists or not
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset a password using a signed token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, password, password_confirmation]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '200':
+          description: Password reset; all existing tokens are revoked
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the current user profile and active workspace
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    patch:
+      tags: [Auth]
+      summary: Update the current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 255 }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out of the session or revoke the current bearer token
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /auth/tokens/current:
+    delete:
+      tags: [Auth]
+      summary: Revoke the current bearer token
+      responses:
+        '204':
+          description: Token revoked
+        '400':
+          description: No bearer token is active
+  /auth/email/verify/{id}/{hash}:
+    get:
+      tags: [Auth]
+      summary: Verify an email address using a signed URL
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+        - { in: path, name: hash, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Email verified
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /auth/email/verification-notification:
+    post:
+      tags: [Auth]
+      summary: Resend the email verification notification
+      responses:
+        '204':
+          description: Notification sent if the email is unverified
+  /invitations/{token}/accept:
+    post:
+      tags: [Tenancy]
+      summary: Accept a workspace invitation
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Invitation accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenant:
+                    $ref: '#/components/schemas/Tenant'
+                  role: { type: string, enum: [admin, operator, viewer] }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '410':
+          description: Invitation expired or already accepted
+  /tenants:
+    post:
+      tags: [Tenancy]
+      summary: Create an additional workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+                timezone: { type: string }
+      responses:
+        '201':
+          description: Workspace created with a trial subscription and usage record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Tenant'
+  /tenants/{tenant}:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+    get:
+      tags: [Tenancy]
+      summary: Get workspace details
+      responses:
+        '200':
+          description: Workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Tenant'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [Tenancy]
+      summary: Update workspace settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 255 }
+                timezone: { type: string }
+      responses:
+        '200':
+          description: Workspace updated
+  /tenants/{tenant}/members:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+    get:
+      tags: [Tenancy]
+      summary: List workspace members
+      responses:
+        '200':
+          description: Member list
+  /tenants/{tenant}/members/{member}:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+      - { in: path, name: member, required: true, schema: { type: integer } }
+    patch:
+      tags: [Tenancy]
+      summary: Change a member role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [admin, operator, viewer] }
+      responses:
+        '200': { description: Member updated }
+    delete:
+      tags: [Tenancy]
+      summary: Remove a member
+      responses:
+        '204': { description: Member removed }
+  /tenants/{tenant}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+    get:
+      tags: [Tenancy]
+      summary: List pending invitations
+      responses:
+        '200': { description: Invitation list }
+    post:
+      tags: [Tenancy]
+      summary: Invite a member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [admin, operator, viewer] }
+      responses:
+        '201': { description: Invitation created and emailed }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /tenants/{tenant}/invitations/{invitation}:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+      - { in: path, name: invitation, required: true, schema: { type: integer } }
+    delete:
+      tags: [Tenancy]
+      summary: Revoke an invitation
+      responses:
+        '204': { description: Invitation revoked }
+  /tenants/{tenant}/subscription:
+    parameters:
+      - $ref: '#/components/parameters/TenantUuid'
+    get:
+      tags: [Billing]
+      summary: Get the subscription for a specific workspace
+      responses:
+        '200':
+          description: Subscription
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Subscription'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /plans:
+    get:
+      tags: [Billing]
+      summary: List available plans
+      responses:
+        '200':
+          description: Plan list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Plan'
+  /subscription:
+    get:
+      tags: [Billing]
+      summary: Get the active workspace subscription, plan, and storage usage
+      responses:
+        '200':
+          description: Subscription
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Subscription'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /devices/register:
+    post:
+      tags: [Devices]
+      summary: Register a Windows device and exchange the bootstrap token
+      description: |
+        Requires a bearer token with the `device:register` ability. The bootstrap
+        token is deleted after success. When the user belongs to multiple workspaces,
+        `tenant_uuid` is required and is validated against the user's memberships.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDeviceRequest'
+      responses:
+        '201':
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device:
+                    $ref: '#/components/schemas/Device'
+                  token: { type: string, description: Scoped device token, returned once }
+                  abilities:
+                    type: array
+                    items: { type: string }
+                  expires_in_seconds: { type: integer }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Device already registered; use `reregister` to replace it
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /devices:
+    get:
+      tags: [Devices]
+      summary: List active devices in the active workspace
+      description: A device token can only see the device it is bound to.
+      responses:
+        '200':
+          description: Device list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Device'
+  /devices/{device}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceUuid'
+    get:
+      tags: [Devices]
+      summary: Get a device
+      responses:
+        '200':
+          description: Device
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Device'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Devices]
+      summary: Rename a device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+      responses:
+        '200': { description: Device renamed }
+    delete:
+      tags: [Devices]
+      summary: Revoke a device and delete its tokens
+      responses:
+        '204': { description: Device revoked }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /devices/{device}/heartbeat:
+    parameters:
+      - $ref: '#/components/parameters/DeviceUuid'
+    post:
+      tags: [Devices]
+      summary: Record a device heartbeat
+      description: A device token may only heartbeat the device it is bound to.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                os_version: { type: string, maxLength: 100 }
+                client_version: { type: string, maxLength: 50 }
+      responses:
+        '200':
+          description: Device with updated last_seen_at
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Device or bootstrap token issued by the API.
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: foldersync-cloud-session
+      description: Sanctum stateful browser session protected by CSRF.
+  parameters:
+    TenantUuid:
+      name: tenant
+      in: path
+      required: true
+      description: Public UUID of the workspace
+      schema: { type: string, format: uuid }
+    DeviceUuid:
+      name: device
+      in: path
+      required: true
+      description: Public UUID of the device
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthenticated:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Policy denied the action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource missing or not owned
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  errors:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { type: string }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        request_id: { type: string }
+    RegisterRequest:
+      type: object
+      required: [name, email, password, password_confirmation, company_name]
+      properties:
+        name: { type: string, maxLength: 255 }
+        email: { type: string, format: email }
+        password: { type: string, format: password, description: Minimum 12 characters with mixed case and numbers }
+        password_confirmation: { type: string, format: password }
+        company_name: { type: string, maxLength: 255 }
+        timezone: { type: string }
+    RegisterDeviceRequest:
+      type: object
+      required: [device_name, machine_fingerprint_hash]
+      properties:
+        device_name: { type: string, maxLength: 255 }
+        machine_fingerprint_hash: { type: string, pattern: '^[a-f0-9]{64}$', description: SHA-256 of a stable local machine identifier }
+        os_version: { type: string, maxLength: 100 }
+        client_version: { type: string, maxLength: 50 }
+        tenant_uuid: { type: string, format: uuid, description: Required only when the user belongs to multiple workspaces }
+        reregister: { type: boolean, description: Replace an existing device with the same fingerprint }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        email_verified_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        tenants:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              uuid: { type: string, format: uuid }
+              name: { type: string }
+              slug: { type: string }
+              role: { type: string, enum: [owner, admin, operator, viewer] }
+    ProfileResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        active_tenant:
+          $ref: '#/components/schemas/Tenant'
+    Tenant:
+      type: object
+      properties:
+        id: { type: integer }
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        status: { type: string, enum: [active, suspended, closed] }
+        timezone: { type: string }
+        trial_ends_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    Device:
+      type: object
+      properties:
+        uuid: { type: string, format: uuid }
+        name: { type: string }
+        os_version: { type: string, nullable: true }
+        client_version: { type: string, nullable: true }
+        status: { type: string, enum: [active, revoked] }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    Plan:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        storage_bytes: { type: integer, format: int64 }
+        max_devices: { type: integer }
+        max_backup_sets: { type: integer }
+        retention_days: { type: integer }
+        price: { type: string, description: Decimal amount }
+        currency: { type: string }
+        interval: { type: string, enum: [monthly, yearly] }
+        features: { type: object }
+    StorageUsage:
+      type: object
+      properties:
+        used_bytes: { type: integer, format: int64 }
+        snapshot_count: { type: integer }
+        chunk_count: { type: integer }
+        computed_at: { type: string, format: date-time, nullable: true }
+    Subscription:
+      type: object
+      properties:
+        uuid: { type: string, format: uuid }
+        status: { type: string, enum: [trialing, active, past_due, canceled, expired] }
+        plan:
+          $ref: '#/components/schemas/Plan'
+        usage:
+          $ref: '#/components/schemas/StorageUsage'
+        allows_new_backups: { type: boolean }
+        trial_ends_at: { type: string, format: date-time, nullable: true }
+        current_period_start: { type: string, format: date-time, nullable: true }
+        current_period_end: { type: string, format: date-time, nullable: true }
+        cancel_at_period_end: { type: boolean }
+        created_at: { type: string, format: date-time }

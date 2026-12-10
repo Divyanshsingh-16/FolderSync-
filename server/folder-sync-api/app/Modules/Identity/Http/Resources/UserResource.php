@@ -18,6 +18,7 @@ class UserResource extends JsonResource
             'created_at' => $this->created_at,
             'tenants' => $this->whenLoaded('tenants', fn () => $this->tenants->map(fn (Tenant $tenant) => [
                 'id' => $tenant->id,
+                'uuid' => $tenant->uuid,
                 'name' => $tenant->name,
                 'slug' => $tenant->slug,
                 'role' => $tenant->pivot->role,

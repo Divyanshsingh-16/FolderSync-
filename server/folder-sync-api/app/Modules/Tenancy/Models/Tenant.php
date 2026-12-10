@@ -3,19 +3,25 @@
 namespace App\Modules\Tenancy\Models;
 
 use App\Models\User;
+use App\Modules\Billing\Models\StorageUsage;
+use App\Modules\Billing\Models\Subscription;
+use App\Modules\Devices\Models\Device;
 use App\Modules\Tenancy\Enums\TenantStatus;
+use App\Support\Models\HasUuid;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Tenant extends Model
 {
     /** @use HasFactory<TenantFactory> */
-    use HasFactory;
+    use HasFactory, HasUuid;
 
     protected $fillable = [
+        'uuid',
         'name',
         'slug',
         'status',
@@ -53,5 +59,20 @@ class Tenant extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(TenantInvitation::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
+    }
+
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
+    public function storageUsage(): HasOne
+    {
+        return $this->hasOne(StorageUsage::class);
     }
 }

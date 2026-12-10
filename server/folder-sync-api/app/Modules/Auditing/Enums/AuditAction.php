@@ -7,8 +7,10 @@ enum AuditAction: string
     case AuthRegistered = 'auth.registered';
     case AuthLoggedIn = 'auth.logged_in';
     case AuthLoggedOut = 'auth.logged_out';
+    case AuthTokenRevoked = 'auth.token_revoked';
     case AuthPasswordReset = 'auth.password_reset';
     case EmailVerified = 'auth.email_verified';
+    case ProfileUpdated = 'profile.updated';
 
     case TenantCreated = 'tenant.created';
     case TenantUpdated = 'tenant.updated';
@@ -18,4 +20,13 @@ enum AuditAction: string
     case InvitationAccepted = 'invitation.accepted';
     case MemberRoleChanged = 'member.role_changed';
     case MemberRemoved = 'member.removed';
+
+    case DeviceRegistered = 'device.registered';
+    case DeviceRenamed = 'device.renamed';
+    case DeviceRevoked = 'device.revoked';
+    case DeviceHeartbeat = 'device.heartbeat';
+    case DeviceRegistrationRejected = 'device.registration_rejected';
+
+    case SubscriptionCreated = 'subscription.created';
+    case SubscriptionUpdated = 'subscription.updated';
 }

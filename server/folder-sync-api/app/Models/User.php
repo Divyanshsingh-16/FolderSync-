@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Modules\Devices\Models\Device;
 use App\Modules\Tenancy\Models\StaffMember;
 use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\Models\TenantMember;
+use App\Support\Models\HasUuid;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,11 +20,11 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'mfa_secret'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasUuid, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -35,6 +37,11 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function registeredDevices(): HasMany
+    {
+        return $this->hasMany(Device::class, 'registered_by');
     }
 
     public function tenants(): BelongsToMany

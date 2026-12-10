@@ -2,7 +2,7 @@
 
 Commercial, multi-tenant cloud backup and recovery for Tally Prime / Tally ERP 9 data and general-purpose Windows folders.
 
-**Status:** Phase 0 — architecture and foundations. No application code yet.
+**Status:** Phase 1 implemented — Laravel backend foundation. The Windows client, web app, storage uploads, and restores are not implemented yet.
 
 ## Repository layout
 
@@ -36,7 +36,7 @@ Primary design documents:
 - [Security architecture](docs/security-architecture.md)
 - [Development roadmap](docs/development-roadmap.md)
 
-Supporting documents: [architecture overview](docs/architecture/overview.md), [API conventions](docs/api/conventions.md), [ADRs](docs/adr/), and the condensed [phase roadmap](docs/roadmap.md).
+Supporting documents: [architecture overview](docs/architecture/overview.md), [OpenAPI 3.1 contract](docs/api/openapi.yaml), [API conventions](docs/api/conventions.md), [ADRs](docs/adr/), and the condensed [phase roadmap](docs/roadmap.md).
 
 ## Development
 

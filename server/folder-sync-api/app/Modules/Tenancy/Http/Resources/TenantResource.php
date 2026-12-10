@@ -11,6 +11,7 @@ class TenantResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'uuid' => $this->uuid,
             'name' => $this->name,
             'slug' => $this->slug,
             'status' => $this->status,

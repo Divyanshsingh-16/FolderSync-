@@ -17,7 +17,7 @@ class TenantSettingsTest extends TestCase
         [$owner, $tenant] = $this->memberWithRole(TenantRole::Owner);
 
         $this->actingAs($owner)
-            ->patchJson("/api/v1/tenants/{$tenant->id}", [
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", [
                 'name' => 'Renamed Traders',
                 'timezone' => 'Asia/Kolkata',
             ])
@@ -40,7 +40,7 @@ class TenantSettingsTest extends TestCase
         [$viewer, $tenant] = $this->memberWithRole(TenantRole::Viewer);
 
         $this->actingAs($viewer)
-            ->patchJson("/api/v1/tenants/{$tenant->id}", ['name' => 'Nope'])
+            ->patchJson("/api/v1/tenants/{$tenant->uuid}", ['name' => 'Nope'])
             ->assertForbidden();
     }
 

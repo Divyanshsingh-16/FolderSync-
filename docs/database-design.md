@@ -378,11 +378,13 @@ Action codes are centralized in `App\Modules\Auditing\Enums\AuditAction`. Add ne
 
 | Phase | Tables created |
 |-------|----------------|
-| 1 (done) | users, tenants, tenant_members, tenant_invitations, staff_members, personal_access_tokens, audit_logs, cache/jobs framework tables |
-| 3 | devices, backup_sets, backup_schedules |
-| 4 | backup_runs, backup_run_chunks, snapshots, snapshot_entries, chunks, chunk_locations, upload_parts, storage_usage, retention_policies |
+| 1 (done) | users, tenants, tenant_members, tenant_invitations, staff_members, personal_access_tokens, audit_logs, devices, plans, subscriptions, payments, storage_usage, cache/jobs framework tables |
+| 3 | backup_sets, backup_schedules |
+| 4 | backup_runs, backup_run_chunks, snapshots, snapshot_entries, chunks, chunk_locations, upload_parts, retention_policies |
 | 7 | restores, restore_download_tokens |
-| 8 | plans, billing_profiles, subscriptions, invoices, payments, payment_events |
+| 8 | billing_profiles, invoices, payment_events |
 | 11 | mfa columns/recovery codes as needed |
+
+Phase 1 note: `payments` uses `subscription_id` plus a nullable `invoice_number` because `invoices` and webhook processing are Phase 8 work. A later migration adds the invoice relation without losing recorded payments.
 
 Do not create later-phase tables early with empty models; implement them with their policies and tests in their phase.

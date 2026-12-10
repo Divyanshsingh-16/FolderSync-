@@ -36,11 +36,17 @@ Exit criteria met: decisions documented, repository initialized, no application 
 
 ## 3. Phase 1 — Backend identity, tenancy, API foundation ✅ complete
 
-Delivered: Laravel 13.17 app in `server/folder-sync-api`, MySQL 8.4 + Redis dev services, Sanctum, modular monolith structure, registration/login/token/logout/me, email verification, password reset, tenants/members/invitations, `TenantContext`, `BelongsToTenant`, `ResolveTenant`, `TenantPolicy`, audit logging, problem details, request IDs, CORS, rate limiting, feature tests (26 tests / 91 assertions passing), backend README, GitHub Actions workflow.
+Delivered: Laravel 13 application in `server/folder-sync-api`, MySQL 8.4 + Redis dev services, Sanctum, Horizon (staff-gated dashboard), modular monolith structure, structured JSON API logging, centralized exception handling with problem details, environment-based configuration (`config/foldersync.php`), request IDs, CORS, auth/API rate limiting.
 
-Exit criteria met: auth and tenant-isolation tests green; cross-tenant access blocked; MySQL used in tests.
+Identity and tenancy: registration (user + workspace + owner membership + trial subscription + usage record), session login/logout, desktop bootstrap tokens, bearer token revocation, profile read/update, email verification, password reset, workspace creation, members and invitations. All tenant resources are policy-protected with `TenantContext`, `BelongsToTenant`, and `ResolveTenant`; cross-tenant access returns 403/404.
 
-Follow-ups that belong to later phases, not Phase 1: devices, MFA, Horizon, OpenAPI file, staff console.
+Devices: registration with bootstrap-token exchange, device-bound scoped tokens, duplicate-fingerprint and device-limit checks, subscription gating, heartbeat, rename, and revocation. Device tokens can only view/heartbeat their own device.
+
+Billing foundation: plans, subscriptions, payments, and storage usage migrations/models; plan seeder; plan listing; active-tenant and tenant-scoped subscription endpoints.
+
+Verification: 69 feature tests / 304 assertions passing against MySQL; Pint clean; `composer audit` clean; OpenAPI 3.1 contract at `docs/api/openapi.yaml`.
+
+Follow-ups that belong to later phases, not Phase 1: MFA, payment provider integration and webhooks, invoice generation, staff console screens, backup sets/schedules, storage uploads, snapshots, restores.
 
 ## 4. Phase 2 — Web foundation and auth
 
@@ -61,12 +67,13 @@ Files: `web/folder-sync-web/**`, `docs/api/openapi.yaml` (initial subset), CI wo
 
 ## 5. Phase 3 — Devices and backup configuration
 
+Devices are already implemented in Phase 1; this phase adds configuration and the web UI.
+
 Work packages:
-1. `devices` table + model + policy + `DeviceController` per [api-specification.md](api-specification.md) section 3.
-2. `backup_sets`, `backup_schedules` tables + models + policies + controllers per section 4 and [database-design.md](database-design.md) section 4.
-3. Plan entitlement service stub that returns configured defaults (no billing yet) so quotas and device limits are enforceable.
-4. Web screens: devices list/rename/revoke, backup set list/editor, schedule editor, heartbeat status.
-5. Tests: device limit enforcement, cross-tenant device/set access, token ability checks, bootstrap token deletion after registration.
+1. `backup_sets`, `backup_schedules` tables + models + policies + controllers per section 4 and [database-design.md](database-design.md) section 4.
+2. Wire backup-set creation to `PlanCatalog` entitlements (`max_backup_sets`) and subscription status.
+3. Web screens: devices list/rename/revoke, backup set list/editor, schedule editor, heartbeat status.
+4. Tests: backup-set CRUD, cross-tenant set access, per-role restrictions, schedule validation.
 
 **Exit criteria:** Device lifecycle and backup-set CRUD work with tenant isolation; a device token with `backup:write` can read its own sets and cannot read another tenant's.
 

@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Billing\Models\Subscription;
+use App\Modules\Billing\Policies\SubscriptionPolicy;
+use App\Modules\Devices\Models\Device;
+use App\Modules\Devices\Policies\DevicePolicy;
 use App\Modules\Tenancy\Context\TenantContext;
 use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\Policies\TenantPolicy;
@@ -13,6 +17,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Horizon\Horizon;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,8 +29,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Tenant::class, TenantPolicy::class);
+        Gate::policy(Device::class, DevicePolicy::class);
+        Gate::policy(Subscription::class, SubscriptionPolicy::class);
 
-        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(
+            (int) config('foldersync.rate_limits.auth'),
+        )->by($request->ip()));
+
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(
+            (int) config('foldersync.rate_limits.api'),
+        )->by($request->user()?->id ?: $request->ip()));
 
         Password::defaults(fn () => Password::min(12)->mixedCase()->numbers());
 
@@ -35,5 +48,7 @@ class AppServiceProvider extends ServiceProvider
             $token,
             urlencode($user->getEmailForPasswordReset()),
         ));
+
+        Horizon::auth(fn (Request $request) => $request->user()?->staffMembership !== null);
     }
 }

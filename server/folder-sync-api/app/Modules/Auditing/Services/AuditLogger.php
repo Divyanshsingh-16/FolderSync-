@@ -9,6 +9,7 @@ use App\Modules\Tenancy\Context\TenantContext;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuditLogger
 {
@@ -18,9 +19,12 @@ final class AuditLogger
         array $metadata = [],
         ?User $actor = null,
         ?int $tenantId = null,
+        ?int $deviceId = null,
     ): AuditLog {
         $actor ??= Auth::user();
         $request = app()->bound('request') ? request() : null;
+        $token = $actor?->currentAccessToken();
+        $deviceId ??= $token instanceof PersonalAccessToken ? $token->device_id : null;
 
         $tenantId ??= match (true) {
             $subject instanceof Tenant => $subject->getKey(),
@@ -30,6 +34,7 @@ final class AuditLogger
 
         return AuditLog::create([
             'tenant_id' => $tenantId,
+            'device_id' => $deviceId ?? null,
             'actor_type' => $actor?->getMorphClass(),
             'actor_id' => $actor?->getKey(),
             'action' => $action->value,

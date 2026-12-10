@@ -21,7 +21,7 @@ class InvitationTest extends TestCase
         [$owner, $tenant] = $this->ownerWithTenant();
 
         $this->actingAs($owner)
-            ->postJson("/api/v1/tenants/{$tenant->id}/invitations", [
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
                 'email' => 'Invitee@Example.com',
                 'role' => 'operator',
             ])
@@ -91,7 +91,7 @@ class InvitationTest extends TestCase
         ]);
 
         $this->actingAs($owner)
-            ->postJson("/api/v1/tenants/{$tenant->id}/invitations", [
+            ->postJson("/api/v1/tenants/{$tenant->uuid}/invitations", [
                 'email' => 'member@example.com',
                 'role' => 'viewer',
             ])

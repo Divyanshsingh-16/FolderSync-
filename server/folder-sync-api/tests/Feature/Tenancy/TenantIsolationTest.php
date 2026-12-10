@@ -19,12 +19,12 @@ class TenantIsolationTest extends TestCase
         [$userA, $tenantA] = $this->userWithTenant();
         [, $tenantB] = $this->userWithTenant();
 
-        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->id}")->assertForbidden();
-        $this->actingAs($userA)->patchJson("/api/v1/tenants/{$tenantB->id}", ['name' => 'Hijacked'])->assertForbidden();
-        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->id}/members")->assertForbidden();
-        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->id}/invitations")->assertForbidden();
+        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->uuid}")->assertForbidden();
+        $this->actingAs($userA)->patchJson("/api/v1/tenants/{$tenantB->uuid}", ['name' => 'Hijacked'])->assertForbidden();
+        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->uuid}/members")->assertForbidden();
+        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantB->uuid}/invitations")->assertForbidden();
 
-        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantA->id}")->assertOk();
+        $this->actingAs($userA)->getJson("/api/v1/tenants/{$tenantA->uuid}")->assertOk();
     }
 
     public function test_the_tenant_global_scope_filters_records(): void

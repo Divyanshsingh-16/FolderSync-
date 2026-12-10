@@ -46,6 +46,12 @@ class AuthenticationTest extends TestCase
     public function test_a_desktop_client_can_obtain_and_use_a_token(): void
     {
         $user = User::factory()->create();
+        $tenant = Tenant::factory()->create();
+        $tenant->members()->create([
+            'user_id' => $user->id,
+            'role' => TenantRole::Owner,
+            'accepted_at' => now(),
+        ]);
 
         $response = $this->postJson('/api/v1/auth/token', [
             'email' => $user->email,

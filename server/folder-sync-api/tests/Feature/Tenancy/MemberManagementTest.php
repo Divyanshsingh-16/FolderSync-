@@ -38,7 +38,7 @@ class MemberManagementTest extends TestCase
     public function test_an_admin_can_change_a_viewers_role(): void
     {
         $this->actingAs($this->admin)
-            ->patchJson("/api/v1/tenants/{$this->tenant->id}/members/{$this->viewerMembership->id}", [
+            ->patchJson("/api/v1/tenants/{$this->tenant->uuid}/members/{$this->viewerMembership->id}", [
                 'role' => 'operator',
             ])
             ->assertOk()
@@ -55,7 +55,7 @@ class MemberManagementTest extends TestCase
         $viewer = $this->viewerMembership->user;
 
         $this->actingAs($viewer)
-            ->patchJson("/api/v1/tenants/{$this->tenant->id}/members/{$this->viewerMembership->id}", [
+            ->patchJson("/api/v1/tenants/{$this->tenant->uuid}/members/{$this->viewerMembership->id}", [
                 'role' => 'operator',
             ])
             ->assertForbidden();
@@ -66,7 +66,7 @@ class MemberManagementTest extends TestCase
         $ownerMembership = $this->tenant->members()->where('user_id', $this->owner->id)->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->patchJson("/api/v1/tenants/{$this->tenant->id}/members/{$ownerMembership->id}", [
+            ->patchJson("/api/v1/tenants/{$this->tenant->uuid}/members/{$ownerMembership->id}", [
                 'role' => 'viewer',
             ])
             ->assertUnprocessable();
@@ -78,14 +78,14 @@ class MemberManagementTest extends TestCase
         $otherAdminMembership = $this->tenant->members()->where('user_id', $otherAdmin->id)->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->deleteJson("/api/v1/tenants/{$this->tenant->id}/members/{$otherAdminMembership->id}")
+            ->deleteJson("/api/v1/tenants/{$this->tenant->uuid}/members/{$otherAdminMembership->id}")
             ->assertForbidden();
     }
 
     public function test_an_owner_can_remove_a_member(): void
     {
         $this->actingAs($this->owner)
-            ->deleteJson("/api/v1/tenants/{$this->tenant->id}/members/{$this->viewerMembership->id}")
+            ->deleteJson("/api/v1/tenants/{$this->tenant->uuid}/members/{$this->viewerMembership->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('tenant_members', ['id' => $this->viewerMembership->id]);

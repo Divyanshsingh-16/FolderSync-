@@ -66,20 +66,23 @@ Every error response with `retryable` semantics includes a `retryable` boolean a
 
 ## 2. Implemented in Phase 1
 
-These routes exist in `routes/api.php` and are covered by tests in `tests/Feature/`.
+These routes exist in `routes/api.php` and are covered by tests in `tests/Feature/`. The machine-readable contract is [openapi.yaml](openapi.yaml). Tenant routes use the public UUID (`{tenant:uuid}`), not the internal numeric ID.
 
 | Method | Path | Purpose | Auth |
 |--------|------|---------|------|
-| POST | `/auth/register` | Create user + tenant + owner membership | Stateful |
+| POST | `/auth/register` | Create user + tenant + owner membership + trial subscription + usage record | Stateful |
 | POST | `/auth/login` | Session login | Stateful |
-| POST | `/auth/token` | Bootstrap token for desktop | None |
+| POST | `/auth/token` | Bootstrap token for desktop (`device:register` ability) | None |
 | POST | `/auth/forgot-password` | Send reset link | None |
 | POST | `/auth/reset-password` | Reset with signed token | None |
-| GET | `/auth/me` | Current user, tenants, active tenant | User |
-| POST | `/auth/logout` | Session logout or token revoke | User |
+| GET | `/auth/me` | Profile, tenants, active tenant | User |
+| PATCH | `/auth/me` | Update name/email | User |
+| POST | `/auth/logout` | Session logout or current-token revoke | User |
+| DELETE | `/auth/tokens/current` | Revoke the current bearer token | Bearer |
 | GET | `/auth/email/verify/{id}/{hash}` | Signed email verification | User |
 | POST | `/auth/email/verification-notification` | Resend verification | User |
 | POST | `/invitations/{token}/accept` | Accept invitation | User |
+| POST | `/tenants` | Create an additional workspace | User |
 | GET | `/tenants/{tenant}` | Tenant detail | User + policy |
 | PATCH | `/tenants/{tenant}` | Update tenant | User + policy |
 | GET | `/tenants/{tenant}/members` | List members | User + policy |
@@ -88,6 +91,15 @@ These routes exist in `routes/api.php` and are covered by tests in `tests/Featur
 | GET | `/tenants/{tenant}/invitations` | List pending invitations | User + policy |
 | POST | `/tenants/{tenant}/invitations` | Invite member | User + policy |
 | DELETE | `/tenants/{tenant}/invitations/{invitation}` | Revoke invitation | User + policy |
+| POST | `/devices/register` | Exchange bootstrap token for device + scoped token | Bootstrap token |
+| GET | `/devices` | List active devices in the active tenant | User/device token |
+| GET | `/devices/{device}` | Device detail | User/device token |
+| PATCH | `/devices/{device}` | Rename device | Owner/admin session |
+| POST | `/devices/{device}/heartbeat` | Update last_seen_at and version | Device token or operator |
+| DELETE | `/devices/{device}` | Revoke device and delete its tokens | Owner/admin session |
+| GET | `/plans` | List available plans | User |
+| GET | `/subscription` | Active tenant subscription, plan, and usage | User |
+| GET | `/tenants/{tenant}/subscription` | Subscription for a specific tenant | User + policy |
 
 `POST /auth/register` example:
 
@@ -106,14 +118,16 @@ Response `201`: `{ "data": { "id": "...", "name": "...", "email": "...", "tenant
 
 `POST /auth/token` response `200`: `{ "token": "<plaintext once>", "user": { ... } }`. The returned token has only `device:register` ability and must be exchanged at device registration.
 
-## 3. Devices (Phase 3)
+## 3. Devices
+
+Implemented in Phase 1. Device tokens carry abilities `backup:write`, `restore:read`, `device:heartbeat`, and `device:read`. A device token may only view and heartbeat its own device; rename and revoke require an owner/admin session.
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/devices/register` | Exchange bootstrap token for device + scoped token |
-| GET | `/devices` | List tenant devices |
+| GET | `/devices` | List tenant devices (device token sees only itself) |
 | GET | `/devices/{device}` | Device detail |
-| POST | `/devices/{device}/heartbeat` | Update version/last_seen; return commands (e.g. revoke) |
+| POST | `/devices/{device}/heartbeat` | Update version/last_seen |
 | PATCH | `/devices/{device}` | Rename device |
 | DELETE | `/devices/{device}` | Revoke device and delete its tokens |
 

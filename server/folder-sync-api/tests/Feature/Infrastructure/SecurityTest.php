@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Feature\Infrastructure;
+
+use App\Models\User;
+use App\Modules\Tenancy\Enums\TenantRole;
+use App\Modules\Tenancy\Models\StaffMember;
+use App\Modules\Tenancy\Models\Tenant;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\Support\ApiTestHelpers;
+use Tests\TestCase;
+
+class SecurityTest extends TestCase
+{
+    use ApiTestHelpers, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->useStatefulApi();
+    }
+
+    public function test_every_api_response_carries_a_request_id(): void
+    {
+        $response = $this->withHeader('X-Request-Id', 'test-request-fixed')
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $response->assertHeader('X-Request-Id', 'test-request-fixed')
+            ->assertJsonPath('request_id', 'test-request-fixed');
+    }
+
+    public function test_auth_endpoint_rate_limits_repeated_failures(): void
+    {
+        $email = 'rate-limit-'.Str::lower(Str::random(6)).'@example.com';
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => $email,
+                'password' => 'WrongPass123',
+            ])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $email,
+            'password' => 'WrongPass123',
+        ])->assertStatus(429)->assertJsonPath('code', 'too_many_requests');
+    }
+
+    public function test_request_log_is_structured_and_does_not_contain_bearer_tokens(): void
+    {
+        $logPath = storage_path('logs/api.log');
+        file_put_contents($logPath, '');
+
+        $token = 'secret-token-must-not-be-logged-'.Str::random(6);
+
+        $this->withHeader('X-Request-Id', 'log-check-123')
+            ->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $contents = (string) file_get_contents($logPath);
+
+        $this->assertStringContainsString('"message":"api.request"', $contents);
+        $this->assertStringContainsString('"request_id":"log-check-123"', $contents);
+        $this->assertStringNotContainsString($token, $contents);
+    }
+
+    public function test_horizon_dashboard_rejects_non_staff_users(): void
+    {
+        $user = User::factory()->create();
+        $tenant = Tenant::factory()->create();
+        $tenant->members()->create([
+            'user_id' => $user->id,
+            'role' => TenantRole::Owner,
+            'accepted_at' => now(),
+        ]);
+
+        $this->actingAs($user)->get('/horizon')->assertForbidden();
+    }
+
+    public function test_horizon_dashboard_allows_staff_members(): void
+    {
+        $staff = User::factory()->create();
+        StaffMember::create(['user_id' => $staff->id, 'role' => 'support']);
+
+        $this->actingAs($staff)->get('/horizon')->assertOk();
+    }
+}

@@ -20,9 +20,17 @@ cd server/folder-sync-api
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 php artisan serve
 ```
+
+In a second terminal, start the Horizon supervisor:
+
+```bash
+php artisan horizon
+```
+
+The dashboard is at `http://localhost:8000/horizon` and is restricted to users with a `staff_members` row.
 
 On macOS with Homebrew, use the supported PHP version explicitly if the default `php` is newer:
 
@@ -39,6 +47,33 @@ Local services (see `infra/dev/README.md`):
 | MySQL | `127.0.0.1:3307` |
 | Redis | `127.0.0.1:6379` |
 | Mailpit SMTP / UI | `127.0.0.1:1025` / http://localhost:8025 |
+
+## Environment variables
+
+All operational settings are read in `config/*.php` and accessed with `config()` in application code. The important project-specific variables in `.env.example` are:
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `APP_URL`, `FRONTEND_URL` | `http://localhost:8000`, `http://localhost:5173` | API and SPA origins; used for CORS, Sanctum stateful domains, and reset links |
+| `DB_*` | MySQL on `127.0.0.1:3307` | Database connection |
+| `REDIS_*` | `127.0.0.1:6379` | Queue, cache, sessions, rate limits, Horizon |
+| `QUEUE_CONNECTION` | `redis` | Required by Horizon |
+| `LOG_STACK` | `api` | Structured JSON request logs in `storage/logs/api.log` |
+| `FS_DEFAULT_PLAN` | `starter` | Plan code assigned to new workspaces |
+| `FS_TRIAL_DAYS` | `14` | Initial trial length |
+| `FS_BOOTSTRAP_TOKEN_TTL` | `10` | Desktop bootstrap token lifetime in minutes |
+| `FS_DEVICE_TOKEN_TTL` | `60` | Device token lifetime in minutes |
+| `FS_RATE_LIMIT_AUTH` | `10` | Requests/minute for auth endpoints per IP |
+| `FS_RATE_LIMIT_API` | `300` | Requests/minute for authenticated API per user |
+| `HORIZON_PREFIX` | `foldersync_horizon:` | Redis key prefix for Horizon |
+
+Never commit a populated `.env`.
+
+## API documentation
+
+- [OpenAPI 3.1 contract](../../docs/api/openapi.yaml)
+- [API specification](../../docs/api-specification.md)
+- [Conventions](../../docs/api/conventions.md)
 
 ## Tests
 
