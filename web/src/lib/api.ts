@@ -1,7 +1,16 @@
 import type {
+  AdminAuditLog,
+  AdminCustomer,
+  AdminDevice,
+  AdminIdentity,
+  AdminMetrics,
   ApiItem,
   ApiList,
   ApiProblem,
+  DiskMetrics,
+  Paginated,
+  PaymentStatistics,
+  ReplicationMetrics,
   BackupJob,
   BillingEvent,
   Checkout,
@@ -137,6 +146,49 @@ export const api = {
 
   resumeSubscription: () =>
     request<ApiItem<Subscription>>('/api/v1/billing/resume', { method: 'POST', body: '{}' }),
+
+  adminMe: () => request<ApiItem<AdminIdentity>>('/api/v1/admin/me'),
+
+  adminCustomers: (params: { q?: string; status?: string; plan?: string; per_page?: number }) =>
+    request<Paginated<AdminCustomer>>(`/api/v1/admin/customers?${new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== '')
+        .map(([key, value]) => [key, String(value)]),
+    ).toString()}`),
+
+  adminCustomer: (uuid: string) => request<ApiItem<AdminCustomer>>(`/api/v1/admin/customers/${uuid}`),
+
+  suspendCustomer: (uuid: string) =>
+    request<ApiItem<AdminCustomer>>(`/api/v1/admin/customers/${uuid}/suspend`, { method: 'POST', body: '{}' }),
+
+  reactivateCustomer: (uuid: string) =>
+    request<ApiItem<AdminCustomer>>(`/api/v1/admin/customers/${uuid}/reactivate`, { method: 'POST', body: '{}' }),
+
+  adminSubscriptions: () => request<Paginated<Subscription>>('/api/v1/admin/subscriptions'),
+
+  adminPlans: () => request<ApiList<Plan>>('/api/v1/admin/plans'),
+
+  updatePlan: (id: number, payload: Partial<Plan>) =>
+    request<ApiItem<Plan>>(`/api/v1/admin/plans/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
+  adminDevices: () => request<Paginated<AdminDevice>>('/api/v1/admin/devices'),
+
+  adminStorage: () => request<ApiItem<AdminMetrics>>('/api/v1/admin/storage'),
+
+  adminDisk: () => request<ApiItem<DiskMetrics>>('/api/v1/admin/system/disk'),
+
+  adminReplication: () => request<ApiItem<ReplicationMetrics>>('/api/v1/admin/system/replication'),
+
+  adminFailedJobs: (type: 'backup' | 'restore') => request<Paginated<Record<string, unknown>>>(`/api/v1/admin/jobs/failed/${type}`),
+
+  adminAuditLogs: (params: { action?: string; tenant_id?: number }) =>
+    request<Paginated<AdminAuditLog>>(`/api/v1/admin/audit-logs?${new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== '')
+        .map(([key, value]) => [key, String(value)]),
+    ).toString()}`),
+
+  adminRetention: () => request<ApiList<Record<string, unknown>>>('/api/v1/admin/retention-policies'),
+
+  adminPaymentStatistics: () => request<ApiItem<PaymentStatistics>>('/api/v1/admin/payment-statistics'),
 }
 
 export { ApiError as ClientError }

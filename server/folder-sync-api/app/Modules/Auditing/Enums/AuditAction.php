@@ -29,4 +29,9 @@ enum AuditAction: string
 
     case SubscriptionCreated = 'subscription.created';
     case SubscriptionUpdated = 'subscription.updated';
+
+    case AdminCustomerSuspended = 'admin.customer_suspended';
+    case AdminCustomerReactivated = 'admin.customer_reactivated';
+    case AdminPlanUpdated = 'admin.plan_updated';
+    case AdminRetentionUpdated = 'admin.retention_updated';
 }

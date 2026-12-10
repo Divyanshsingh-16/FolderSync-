@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Admin\Http\Controllers\Api\V1\AdminController;
 use App\Modules\Billing\Http\Controllers\Api\V1\BillingController;
 use App\Modules\Billing\Http\Controllers\Api\V1\BillingWebhookController;
 use App\Modules\Billing\Http\Controllers\Api\V1\PlanController;
@@ -116,6 +117,25 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('devices/{device:uuid}/pending-jobs', [TallyBackupController::class, 'pending']);
+
+        Route::prefix('admin')->middleware('staff')->group(function () {
+            Route::get('me', [AdminController::class, 'me']);
+            Route::get('customers', [AdminController::class, 'customers']);
+            Route::get('customers/{tenant:uuid}', [AdminController::class, 'customer']);
+            Route::post('customers/{tenant:uuid}/suspend', [AdminController::class, 'suspend']);
+            Route::post('customers/{tenant:uuid}/reactivate', [AdminController::class, 'reactivate']);
+            Route::get('subscriptions', [AdminController::class, 'subscriptions']);
+            Route::get('plans', [AdminController::class, 'plans']);
+            Route::patch('plans/{plan}', [AdminController::class, 'updatePlan']);
+            Route::get('devices', [AdminController::class, 'devices']);
+            Route::get('storage', [AdminController::class, 'storage']);
+            Route::get('system/disk', [AdminController::class, 'disk']);
+            Route::get('system/replication', [AdminController::class, 'replication']);
+            Route::get('jobs/failed/{type}', [AdminController::class, 'failedJobs']);
+            Route::get('audit-logs', [AdminController::class, 'auditLogs']);
+            Route::get('retention-policies', [AdminController::class, 'retentionPolicies']);
+            Route::get('payment-statistics', [AdminController::class, 'paymentStatistics']);
+        });
 
         Route::prefix('tenants/{tenant:uuid}')->middleware('tenant')->group(function () {
             Route::get('/', [TenantController::class, 'show']);

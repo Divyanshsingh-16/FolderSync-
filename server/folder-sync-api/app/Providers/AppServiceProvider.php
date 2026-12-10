@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Admin\Enums\StaffRole;
 use App\Modules\Billing\Models\Subscription;
 use App\Modules\Billing\Policies\SubscriptionPolicy;
 use App\Modules\Devices\Models\Device;
@@ -28,6 +29,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Gate::define('accessAdmin', fn (User $user): bool => $user->staffMembership !== null);
+        Gate::define('manageAdmin', fn (User $user): bool => StaffRole::tryFrom(
+            (string) $user->staffMembership?->role,
+        )?->canManage() ?? false);
+        Gate::define('supportAdmin', fn (User $user): bool => StaffRole::tryFrom(
+            (string) $user->staffMembership?->role,
+        )?->canSupport() ?? false);
+
         Gate::policy(Tenant::class, TenantPolicy::class);
         Gate::policy(Device::class, DevicePolicy::class);
         Gate::policy(Subscription::class, SubscriptionPolicy::class);

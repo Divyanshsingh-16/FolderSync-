@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Admin\Http\Middleware\EnsureStaff;
 use App\Modules\Billing\Exceptions\BillingException;
 use App\Modules\Storage\Exceptions\StorageException;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,
+            'staff' => EnsureStaff::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

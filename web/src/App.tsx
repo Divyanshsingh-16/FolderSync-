@@ -1,5 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { AdminGuard } from './components/AdminGuard'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { AdminAuditPage } from './pages/admin/AdminAuditPage'
+import { AdminCustomersPage } from './pages/admin/AdminCustomersPage'
+import { AdminDevicesPage } from './pages/admin/AdminDevicesPage'
+import { AdminFailedJobsPage } from './pages/admin/AdminFailedJobsPage'
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage'
+import { AdminPlansPage } from './pages/admin/AdminPlansPage'
+import { AdminRetentionPage } from './pages/admin/AdminRetentionPage'
+import { AdminSubscriptionsPage } from './pages/admin/AdminSubscriptionsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DevicesPage } from './pages/DevicesPage'
 import { FolderHistoryPage } from './pages/FolderHistoryPage'
@@ -29,6 +38,16 @@ export default function App() {
         <Route path="/restores" element={<RestoresPage />} />
         <Route path="/storage" element={<StoragePage />} />
         <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+      <Route path="/admin" element={<AdminGuard />}>
+        <Route index element={<AdminOverviewPage />} />
+        <Route path="customers" element={<AdminCustomersPage />} />
+        <Route path="subscriptions" element={<AdminSubscriptionsPage />} />
+        <Route path="plans" element={<AdminPlansPage />} />
+        <Route path="devices" element={<AdminDevicesPage />} />
+        <Route path="failed-jobs" element={<AdminFailedJobsPage />} />
+        <Route path="audit" element={<AdminAuditPage />} />
+        <Route path="retention" element={<AdminRetentionPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

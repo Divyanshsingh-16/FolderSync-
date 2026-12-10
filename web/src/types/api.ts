@@ -15,6 +15,7 @@ export interface User {
 }
 
 export interface Plan {
+  id: number
   code: string
   name: string
   storage_bytes: number
@@ -126,8 +127,82 @@ export interface Checkout {
   public_key: string
 }
 
+export interface Paginated<T> {
+  data: T[]
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+}
+
 export interface ApiList<T> {
   data: T[]
+}
+
+export interface AdminIdentity {
+  name: string
+  email: string
+  role: string | null
+}
+
+export interface AdminCustomer {
+  uuid: string
+  name: string
+  slug: string
+  status: string
+  timezone: string
+  created_at: string
+  owner: { name: string; email: string } | null
+  subscription: { status: string; plan: string; current_period_end: string | null; grace_until: string | null } | null
+  usage: { used_bytes: number; snapshot_count: number; chunk_count: number } | null
+  devices: number
+  snapshots: number
+}
+
+export interface AdminDevice {
+  uuid: string
+  name: string
+  status: string
+  last_seen_at: string | null
+  tenant: { name: string; uuid: string } | null
+}
+
+export interface AdminAuditLog {
+  action: string
+  tenant_id: number | null
+  actor_type: string | null
+  actor_id: number | null
+  metadata: Record<string, unknown> | null
+  created_at: string
+}
+
+export interface AdminMetrics {
+  used_bytes: number
+  snapshot_count: number
+  chunk_count: number
+  snapshots_active: number
+  snapshots_expired: number
+  chunks_referenced: number
+  chunks_unreferenced: number
+}
+
+export interface DiskMetrics {
+  available: boolean
+  free_bytes: number | null
+  total_bytes: number | null
+}
+
+export interface ReplicationMetrics {
+  objects: Array<{ location: string; state: string; total: number }>
+  replicated_chunks: number
+  chunks_total: number
+}
+
+export interface PaymentStatistics {
+  succeeded_count: number
+  failed_count: number
+  amount_by_currency: Array<{ currency: string; total: string; count: number }>
+  by_provider: Array<{ provider: string; total: string; count: number }>
 }
 
 export interface ApiItem<T> {
