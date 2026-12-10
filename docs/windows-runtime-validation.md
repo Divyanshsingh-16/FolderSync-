@@ -67,6 +67,10 @@ exist in `desktop/src`. It does not redesign them.
    file is actually created at the desired path.
 3. The service account needs write access to `ProgramData\FolderSync` and to every
    configured backup folder.
+4. DPAPI `LocalMachine` is machine-scoped, not user-scoped (see P2-07). This is intentional
+   so the worker is independent of the interactive user profile, but it means any user
+   who can read the SQLite file on that machine can decrypt the token. File ACLs are the
+   compensating control.
 
 ## 3. Evidence template (copy for each item)
 
@@ -158,20 +162,37 @@ Pass: job transitions to completed with WPF closed.
 
 ### P2-06 — Named Pipe communication and ACL
 
-```powershell
-# from administrator account
-pipelist | findstr foldersync
-accesschk.exe -accepteula -p foldersync-worker
+The pipe exists only while the worker is running. Use the exact `FolderSync:PipeName`
+value from the worker configuration (default `foldersync-worker`).
+
+```cmd
+:: enumerate active pipes while the service is running
+pipelist.exe | findstr foldersync
+
+:: inspect the pipe's security descriptor (note the \pipe\ prefix)
+accesschk.exe -accepteula -l \\.\pipe\foldersync-worker
+
+:: effective access for a specific account
+accesschk.exe -accepteula "DOMAIN\StandardUser" \\.\pipe\foldersync-worker
 ```
 
+`accesschk.exe -p` inspects a **process**, not a named pipe and must not be used here.
+The `-l` switch shows the full DACL/SACL; `-v` adds integrity levels. An alternative
+programmatic check is `Get-NtNamedPipeFile "\Device\NamedPipe\foldersync-worker"` from
+the NtObjectManager PowerShell module.
+
 Then attempt an IPC `ping` from WPF as:
-- administrator user — expected allowed;
-- standard user — expected denied if not in ACL.
+- the service's configured user — expected allowed;
+- a standard user who is **intentionally** in the ACL — expected allowed;
+- a standard user who is not in the ACL — expected denied.
 
-Record both outcomes and the ACL output.
+Record the ACL output and all three connection outcomes. Do not add `Everyone`,
+`Authenticated Users` or Anonymous logon to the pipe.
 
-Pass: only intended identities connect; no ACL weakened. If the standard user is denied
-but should be allowed, record defect P2-D01 and add a test before fixing.
+Pass: only intended identities connect; no ACL weakened. If an intended standard user
+is denied (for example because the service runs as LocalSystem and
+`WindowsIdentity.GetCurrent()` yields SYSTEM), record defect P2-D01 with the ACL output
+and add an automated test before fixing.
 
 ### P2-07 — DPAPI credential protection
 
@@ -185,7 +206,26 @@ sqlite3 C:\ProgramData\FolderSync\worker.db "SELECT value FROM settings WHERE ke
 3. Confirm the value is base64 ciphertext, not plaintext.
 4. Reboot and confirm the worker can still call the API.
 
-Pass: no plaintext token on disk; worker decrypts after reboot under LocalMachine.
+**Security implications to record:** `DataProtectionScope.LocalMachine` derives the
+DPAPI master key from the machine account, not from the interactive user. Consequences:
+
+- The worker can decrypt the token regardless of which user is logged on — this is why
+  it works independently of the WPF user profile.
+- Any process running as any user on that machine that can read the SQLite database can
+  decrypt the token. Therefore the database file ACL must restrict readers to the
+  service account and Administrators (see P2-15).
+- The ciphertext is not portable to another machine and is unrecoverable after a machine
+  rebuild unless the DPAPI machine key was backed up.
+- Changing the service account does not invalidate the ciphertext, because the scope is
+  machine-wide.
+- On a domain-joined machine DPAPI may use a domain backup key; record whether that is
+  acceptable in the target environment.
+- `LocalUser` scope would be more restrictive but would tie the token to one user profile,
+  contradicting the current architecture. Do not change scope without a documented
+  design decision.
+
+Pass: no plaintext token on disk; worker decrypts after reboot under LocalMachine;
+database ACL restricts decryptability to intended principals.
 
 ### P2-08 — Folder monitoring and periodic reconciliation
 
@@ -242,15 +282,27 @@ Pass: interrupted job requeued and completed from local state.
 
 1. Create a Tally company backup from WPF or portal.
 2. Confirm snapshot provenance and `X-Restored-Sha256`.
-3. Restore into an **alternate** directory.
-4. Compare hashes and confirm original data unchanged.
+3. **Capture a Tally baseline before backup:** in TallyPrime / Tally ERP 9, record the
+   exact product version, company name, financial year, trial balance totals, a sample
+   ledger balance, voucher count and a screenshot of each. This is the authority for
+   restore correctness — file counts and hashes alone are not sufficient.
+4. Restore into an **alternate** directory using the signed download token.
+5. Compare hashes, then start Tally with the restored company path and open the company.
+6. Verify the restored company against the baseline: same version opens the data, trial
+   balance totals, sampled ledger balance and voucher count match. Use Tally's own
+   documented data verification/repair utility where one exists for that version and
+   record its output. Tally must be closed before any original-location restore.
+7. Confirm the original data directory is unchanged (hashes and Tally view).
+8. Record the restore record's `verification_result` and `original_preserved`.
 
 ```powershell
 Get-FileHash <original> -Algorithm SHA256
 Get-FileHash <restored> -Algorithm SHA256
 ```
 
-Pass: hashes equal; original untouched; restore record shows `original_preserved = true`.
+Pass: file hashes equal; original untouched; Tally opens the restored company and all
+baseline values match; restore record shows `verification_result = passed` and
+`original_preserved = true` for alternate-location restore.
 
 ### P2-13 — Self-contained installer
 
@@ -267,7 +319,73 @@ Pass: silent install succeeds on a clean Windows machine; binaries and service a
 
 Pass: upgrade preserves configuration; uninstall is clean and does not destroy backups.
 
-## 5. Sign-off
+### P2-15 — Service-account filesystem permissions
+
+Determine the service identity:
+
+```powershell
+sc.exe qc FolderSyncWorker
+(Get-CimInstance Win32_Service -Filter "Name='FolderSyncWorker'").StartName
+```
+
+Verify ACLs for:
+
+```powershell
+icacls C:\ProgramData\FolderSync
+icacls C:\ProgramData\FolderSync\worker.db
+icacls C:\ProgramData\FolderSync\appsettings.json
+icacls C:\ProgramData\FolderSync\logs
+icacls "C:\TallyData\Accounts"        # configured backup folder
+```
+
+Required outcomes:
+
+- Service identity has **write** access to `worker.db`, `logs` and the SQLite directory.
+- Service identity has **read** access to `appsettings.json`.
+- Standard users cannot write `appsettings.json` (would allow redirecting `ApiBaseUrl`
+  or `PipeName`).
+- Only the service identity and Administrators can read `worker.db` (DPAPI token
+  decryptability depends on read access — see P2-07).
+- Service identity has read access to configured backup folders; write access is not
+  required for backup-only folders.
+
+Negative test (do not weaken permissions to avoid the failure):
+
+1. Remove the service identity's read permission on one configured folder.
+2. Queue a job for that folder.
+3. Confirm the job **fails** with an access-denied error in the worker log and API
+   `error_code`; confirm no success is reported.
+4. Restore the permission and confirm the same job then succeeds.
+
+Record `icacls` output before and after, the failing job UUID and the log excerpt.
+
+Pass: positive and negative permission tests behave as above.
+
+## 5. Installer selection criteria
+
+No installer project exists in the repository. Choose the packaging technology before
+P2-13 and record the decision here.
+
+| Criterion | Requirement |
+|---|---|
+| Signature | Signed with a controlled code-signing certificate; timestamped signature |
+| Payload | Self-contained .NET 10 output for `win-x64` (and `win-arm64` if supported) |
+| Service registration | Creates `FolderSyncWorker` with the reviewed account and `Automatic` start; no ACL weakening |
+| Configuration | Writes `appsettings.json` with reviewed `ApiBaseUrl`, `DatabasePath`, `PipeName`; no secrets in the installer |
+| Upgrade | In-place upgrade preserves SQLite state, logs and custom configuration; defined rollback |
+| Uninstall | Removes service, binaries and shortcuts; preserves customer backup data by default |
+| Silent install | Supports unattended install for managed deployment |
+| Repair | Can reinstall damaged binaries without deleting `ProgramData\FolderSync` |
+| Determinism | Installer hash recorded per release; reproducible build |
+| Logging | Installer writes a log to a known location for evidence |
+| Data protection | Installer does not grant `Everyone` or standard users write access to config/DB |
+
+Recommended: **WiX Toolset MSI** for classic Windows Service deployment with explicit
+service account, ACL and upgrade control. MSIX is acceptable only if the chosen service
+and ProgramData model can be expressed without relaxing permissions; record the
+decision and rationale before implementation.
+
+## 6. Sign-off
 
 | Item | Result | Evidence ref | Tester | Date |
 |---|---|---|---|---|
@@ -285,6 +403,9 @@ Pass: upgrade preserves configuration; uninstall is clean and does not destroy b
 | P2-12 | NOT RUN | | | |
 | P2-13 | NOT RUN | | | |
 | P2-14 | NOT RUN | | | |
+| P2-15 | NOT RUN | | | |
+
+**Installer decision:** NOT SELECTED
 
 **Overall:** NOT VALIDATED. macOS compile success does not satisfy any item above.
 Production readiness cannot be claimed until this table is completed with real evidence.
