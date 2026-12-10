@@ -5,6 +5,8 @@ namespace Tests\Support;
 use App\Models\User;
 use App\Modules\Billing\Enums\SubscriptionStatus;
 use App\Modules\Billing\Services\PlanCatalog;
+use App\Modules\Devices\Enums\DeviceStatus;
+use App\Modules\Devices\Models\Device;
 use App\Modules\Tenancy\Enums\TenantRole;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Support\Facades\Auth;
@@ -64,6 +66,16 @@ trait ApiTestHelpers
         return [$user, $tenant];
     }
 
+    protected function createDeviceFor(Tenant $tenant, User $user): Device
+    {
+        return $tenant->devices()->create([
+            'registered_by' => $user->id,
+            'name' => 'Accounting PC',
+            'machine_fingerprint_hash' => hash('sha256', Str::uuid()->toString()),
+            'status' => DeviceStatus::Active,
+        ]);
+    }
+
     protected function bootstrapToken(string $email, string $password = 'StrongPass123', string $deviceName = 'Test PC'): string
     {
         $response = $this->postJson('/api/v1/auth/token', [
@@ -102,5 +114,25 @@ trait ApiTestHelpers
     protected function useStatefulApi(): void
     {
         $this->withHeader('Origin', (string) config('app.frontend_url'));
+    }
+
+    protected function clearTestStorage(): void
+    {
+        $path = (string) config('foldersync.storage.primary_path');
+
+        if (! is_dir($path)) {
+            return;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($iterator as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+
+        rmdir($path);
     }
 }

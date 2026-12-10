@@ -2,9 +2,9 @@
 
 namespace App\Modules\Storage\Models;
 
-use App\Models\User;
 use App\Modules\Devices\Models\Device;
 use App\Modules\Storage\Enums\BackupJobStatus;
+use App\Modules\Tally\Models\TallyCompany;
 use App\Modules\Tenancy\Concerns\BelongsToTenant;
 use App\Support\Models\HasUuid;
 use Database\Factories\BackupJobFactory;
@@ -21,8 +21,14 @@ class BackupJob extends Model
     protected $fillable = [
         'tenant_id',
         'device_id',
+        'tally_company_id',
+        'backup_schedule_id',
         'name',
+        'source_type',
         'status',
+        'capture_method',
+        'tally_closed_attested',
+        'activity_detected',
         'idempotency_key',
         'request_fingerprint',
         'total_bytes',
@@ -40,6 +46,8 @@ class BackupJob extends Model
         return [
             'status' => BackupJobStatus::class,
             'manifest_json' => 'array',
+            'tally_closed_attested' => 'boolean',
+            'activity_detected' => 'boolean',
             'expires_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
@@ -67,6 +75,6 @@ class BackupJob extends Model
 
     public function tallyCompany(): BelongsTo
     {
-        return $this->belongsTo(\App\Modules\Tally\Models\TallyCompany::class, 'tally_company_id');
+        return $this->belongsTo(TallyCompany::class, 'tally_company_id');
     }
 }

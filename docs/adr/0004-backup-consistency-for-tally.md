@@ -1,6 +1,6 @@
 # ADR-0004: Tally consistency via VSS with native mechanisms where documented
 
-- **Status:** Accepted (details to validate in beta)
+- **Status:** Accepted (details to validate in beta; see [the support matrix](../tally-backup-methods.md))
 - **Date:** 2026-12-10
 
 ## Context

@@ -13,6 +13,7 @@ enum BackupEventType: string
     case SnapshotExpired = 'snapshot.expired';
     case ScheduleTriggered = 'schedule.triggered';
     case SnapshotRestore = 'snapshot.restored';
+    case RestoreRequested = 'restore.requested';
     case ReplicaAvailable = 'replica.available';
     case ReplicaFailed = 'replica.failed';
     case ChunkCollected = 'chunk.collected';

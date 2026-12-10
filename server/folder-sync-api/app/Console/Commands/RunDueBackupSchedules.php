@@ -2,19 +2,30 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Attributes\Description;
-use Illuminate\Console\Attributes\Signature;
+use App\Modules\Tally\Jobs\RunScheduledTallyBackup;
+use App\Modules\Tally\Models\BackupSchedule;
 use Illuminate\Console\Command;
 
-#[Signature('app:run-due-backup-schedules')]
-#[Description('Command description')]
 class RunDueBackupSchedules extends Command
 {
-    /**
-     * Execute the console command.
-     */
-    public function handle()
+    protected $signature = 'backup:run-due-schedules';
+
+    protected $description = 'Queue Tally backup jobs for schedules that are due';
+
+    public function handle(): int
     {
-        //
+        $due = BackupSchedule::where('enabled', true)
+            ->whereNotNull('next_run_at')
+            ->where('next_run_at', '<=', now())
+            ->orderBy('next_run_at')
+            ->get();
+
+        foreach ($due as $schedule) {
+            RunScheduledTallyBackup::dispatch($schedule->id);
+        }
+
+        $this->info(sprintf('Queued %d scheduled backup(s).', $due->count()));
+
+        return self::SUCCESS;
     }
 }

@@ -13,7 +13,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-final class ReplicateChunk implements ShouldQueue, ShouldBeUnique
+final class ReplicateChunk implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -25,7 +25,7 @@ final class ReplicateChunk implements ShouldQueue, ShouldBeUnique
     public function __construct(public readonly int $chunkId)
     {
         $this->tries = (int) config('foldersync.storage.replication.tries');
-        $this->backoff = config('foldersync.storage.replication.backoff');
+        $this->backoff = (array) config('foldersync.storage.replication.backoff_seconds', []);
     }
 
     public function uniqueId(): string

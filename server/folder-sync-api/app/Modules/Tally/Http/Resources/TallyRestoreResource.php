@@ -1,19 +1,24 @@
 <?php
 
-namespace App\Http\Resources;
+namespace App\Modules\Tally\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class TallyRestoreResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array
     {
-        return parent::toArray($request);
+        return [
+            'uuid' => $this->uuid,
+            'snapshot_uuid' => $this->whenLoaded('snapshot', fn () => $this->snapshot->uuid),
+            'mode' => $this->mode,
+            'target_path' => $this->target_path,
+            'tally_closed_attested' => $this->tally_closed_attested,
+            'original_preserved' => $this->original_preserved,
+            'status' => $this->status,
+            'verification_result' => $this->verification_result,
+            'completed_at' => $this->completed_at,
+        ];
     }
 }

@@ -2,12 +2,17 @@
 
 namespace App\Modules\Tally\Services;
 
+use App\Modules\Billing\Models\StorageUsage;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Enums\BackupSnapshotStatus;
+use App\Modules\Storage\Enums\ChunkState;
 use App\Modules\Storage\Models\BackupEvent;
 use App\Modules\Storage\Models\BackupSnapshot;
+use App\Modules\Storage\Models\StorageChunk;
 use App\Modules\Tally\Models\RetentionPolicy;
 use App\Modules\Tenancy\Models\Tenant;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class RetentionService
 {
@@ -54,19 +59,44 @@ final class RetentionService
                     continue;
                 }
 
-                $snapshot->forceFill([
-                    'status' => BackupSnapshotStatus::Expired,
-                    'expires_at' => now(),
-                ])->save();
+                DB::transaction(function () use ($snapshot, $tenant, $policy, &$expired): void {
+                    /** @var BackupSnapshot $locked */
+                    $locked = BackupSnapshot::where('id', $snapshot->id)->lockForUpdate()->firstOrFail();
 
-                BackupEvent::create([
-                    'tenant_id' => $tenant->id,
-                    'backup_snapshot_id' => $snapshot->id,
-                    'event_type' => BackupEventType::SnapshotExpired,
-                    'payload_json' => ['reason' => 'retention_policy', 'policy_id' => $policy->id],
-                ]);
+                    if ($locked->status === BackupSnapshotStatus::Expired) {
+                        return;
+                    }
 
-                $expired[] = ['snapshot_id' => $snapshot->id, 'uuid' => $snapshot->uuid];
+                    $locked->forceFill([
+                        'status' => BackupSnapshotStatus::Expired,
+                        'expires_at' => now(),
+                    ])->save();
+
+                    $released = $this->releaseChunkReferences($locked);
+
+                    BackupEvent::create([
+                        'tenant_id' => $tenant->id,
+                        'backup_snapshot_id' => $locked->id,
+                        'event_type' => BackupEventType::SnapshotExpired,
+                        'payload_json' => [
+                            'reason' => 'retention_policy',
+                            'policy_id' => $policy->id,
+                            'chunks_released' => $released,
+                        ],
+                    ]);
+
+                    $usage = StorageUsage::where('tenant_id', $tenant->id)->first();
+
+                    if ($usage !== null) {
+                        $usage->used_bytes = max(0, $usage->used_bytes - $locked->stored_bytes);
+                        $usage->snapshot_count = max(0, $usage->snapshot_count - 1);
+                        $usage->chunk_count = max(0, $usage->chunk_count - $released);
+                        $usage->computed_at = now();
+                        $usage->save();
+                    }
+
+                    $expired[] = ['snapshot_id' => $locked->id, 'uuid' => $locked->uuid];
+                });
             }
         }
 
@@ -74,7 +104,40 @@ final class RetentionService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, BackupSnapshot>  $snapshots
+     * Releases the snapshot's chunk references so GC can eventually collect
+     * orphaned blobs after the configured grace period. Legal holds are
+     * filtered out before this method is reached.
+     */
+    private function releaseChunkReferences(BackupSnapshot $snapshot): int
+    {
+        $released = 0;
+
+        foreach ($snapshot->chunkLinks()->get() as $link) {
+            /** @var StorageChunk|null $chunk */
+            $chunk = StorageChunk::where('id', $link->chunk_id)->lockForUpdate()->first();
+
+            if ($chunk !== null) {
+                $remaining = max(0, $chunk->ref_count - 1);
+
+                if ($remaining === 0) {
+                    $chunk->forceFill([
+                        'ref_count' => 0,
+                        'state' => ChunkState::Unreferenced,
+                    ])->save();
+                    $released++;
+                } else {
+                    $chunk->forceFill(['ref_count' => $remaining])->save();
+                }
+            }
+
+            $link->delete();
+        }
+
+        return $released;
+    }
+
+    /**
+     * @param  Collection<int, BackupSnapshot>  $snapshots
      * @return array<int, int>
      */
     private function retentionSet($snapshots, RetentionPolicy $policy): array

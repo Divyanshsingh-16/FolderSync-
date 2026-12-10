@@ -8,6 +8,10 @@ use App\Modules\Identity\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Modules\Identity\Http\Controllers\Api\V1\PasswordResetController;
 use App\Modules\Storage\Http\Controllers\Api\V1\BackupJobController;
 use App\Modules\Storage\Http\Controllers\Api\V1\SnapshotController;
+use App\Modules\Tally\Http\Controllers\Api\V1\BackupScheduleController;
+use App\Modules\Tally\Http\Controllers\Api\V1\TallyBackupController;
+use App\Modules\Tally\Http\Controllers\Api\V1\TallyCompanyController;
+use App\Modules\Tally\Http\Controllers\Api\V1\TallyRestoreController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\AcceptInvitationController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\TenantController;
 use App\Modules\Tenancy\Http\Controllers\Api\V1\TenantInvitationController;
@@ -64,6 +68,28 @@ Route::prefix('v1')->group(function () {
             Route::get('{snapshot:uuid}/files/{file}/download', [SnapshotController::class, 'download'])->whereNumber('file');
             Route::get('{snapshot:uuid}/chunks/{sha256}', [SnapshotController::class, 'chunk']);
         });
+
+        Route::prefix('tally')->group(function () {
+            Route::get('companies', [TallyCompanyController::class, 'index']);
+            Route::post('companies', [TallyCompanyController::class, 'store']);
+            Route::get('companies/{company:uuid}', [TallyCompanyController::class, 'show']);
+            Route::delete('companies/{company:uuid}', [TallyCompanyController::class, 'destroy']);
+
+            Route::get('companies/{company:uuid}/schedules', [BackupScheduleController::class, 'index']);
+            Route::post('companies/{company:uuid}/schedules', [BackupScheduleController::class, 'store']);
+            Route::patch('companies/{company:uuid}/schedules/{schedule:uuid}', [BackupScheduleController::class, 'update']);
+
+            Route::post('companies/{company:uuid}/backups', [TallyBackupController::class, 'start']);
+            Route::get('companies/{company:uuid}/backups', [TallyBackupController::class, 'history']);
+
+            Route::get('restores', [TallyRestoreController::class, 'index']);
+            Route::post('restores', [TallyRestoreController::class, 'store']);
+            Route::get('restores/{restore:uuid}', [TallyRestoreController::class, 'show']);
+            Route::post('restores/{restore:uuid}/download-tokens', [TallyRestoreController::class, 'issueDownloadToken']);
+            Route::get('restores/{restore:uuid}/download', [TallyRestoreController::class, 'download']);
+        });
+
+        Route::get('devices/{device:uuid}/pending-jobs', [TallyBackupController::class, 'pending']);
 
         Route::prefix('tenants/{tenant:uuid}')->middleware('tenant')->group(function () {
             Route::get('/', [TenantController::class, 'show']);

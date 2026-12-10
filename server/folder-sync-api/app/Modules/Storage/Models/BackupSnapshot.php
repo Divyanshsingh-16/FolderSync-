@@ -16,9 +16,13 @@ class BackupSnapshot extends Model
     /** @use HasFactory<BackupSnapshotFactory> */
     use BelongsToTenant, HasFactory, HasUuid;
 
+    // The snapshots table records only created_at; snapshots are immutable.
+    public const UPDATED_AT = null;
+
     protected $fillable = [
         'tenant_id',
         'backup_job_id',
+        'tally_company_id',
         'parent_snapshot_id',
         'manifest_sha256',
         'manifest_path',
@@ -28,6 +32,9 @@ class BackupSnapshot extends Model
         'file_count',
         'chunk_count',
         'status',
+        'capture_method',
+        'consistency_note',
+        'tally_version',
         'legal_hold',
         'expires_at',
         'purged_at',

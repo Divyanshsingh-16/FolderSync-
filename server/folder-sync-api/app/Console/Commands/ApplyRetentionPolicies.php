@@ -2,19 +2,26 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Attributes\Description;
-use Illuminate\Console\Attributes\Signature;
+use App\Modules\Tally\Jobs\ApplyRetention;
+use App\Modules\Tally\Models\RetentionPolicy;
 use Illuminate\Console\Command;
 
-#[Signature('app:apply-retention-policies')]
-#[Description('Command description')]
 class ApplyRetentionPolicies extends Command
 {
-    /**
-     * Execute the console command.
-     */
-    public function handle()
+    protected $signature = 'storage:apply-retention';
+
+    protected $description = 'Apply configured retention policies without deleting snapshot data';
+
+    public function handle(): int
     {
-        //
+        $tenantIds = RetentionPolicy::query()->distinct()->pluck('tenant_id');
+
+        foreach ($tenantIds as $tenantId) {
+            ApplyRetention::dispatch((int) $tenantId);
+        }
+
+        $this->info(sprintf('Queued retention for %d workspace(s).', $tenantIds->count()));
+
+        return self::SUCCESS;
     }
 }

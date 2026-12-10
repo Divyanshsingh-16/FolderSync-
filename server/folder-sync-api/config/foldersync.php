@@ -55,6 +55,7 @@ return [
     ],
 
     'tally' => [
+        'restore_download_ttl_minutes' => (int) env('FS_RESTORE_DOWNLOAD_TTL', 5),
         // Empty by default: a native export method is usable only after a specific
         // Tally version has been verified and added here by configuration.
         'verified_export_versions' => array_values(array_filter(
