@@ -5,6 +5,7 @@ use App\Modules\Billing\Http\Controllers\Api\V1\BillingWebhookController;
 use App\Modules\Billing\Http\Controllers\Api\V1\PlanController;
 use App\Modules\Billing\Http\Controllers\Api\V1\SubscriptionController;
 use App\Modules\Devices\Http\Controllers\Api\V1\DeviceController;
+use App\Modules\Folders\Http\Controllers\Api\V1\FolderController;
 use App\Modules\Identity\Http\Controllers\Api\V1\AuthController;
 use App\Modules\Identity\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Modules\Identity\Http\Controllers\Api\V1\PasswordResetController;
@@ -60,6 +61,21 @@ Route::prefix('v1')->group(function () {
             Route::patch('{device:uuid}', [DeviceController::class, 'update']);
             Route::post('{device:uuid}/heartbeat', [DeviceController::class, 'heartbeat']);
             Route::delete('{device:uuid}', [DeviceController::class, 'destroy']);
+        });
+
+        Route::prefix('folders')->group(function () {
+            Route::get('/', [FolderController::class, 'index']);
+            Route::post('/', [FolderController::class, 'store']);
+            Route::get('{folder:uuid}', [FolderController::class, 'show']);
+            Route::patch('{folder:uuid}', [FolderController::class, 'update']);
+            Route::delete('{folder:uuid}', [FolderController::class, 'destroy']);
+            Route::post('{folder:uuid}/backups', [FolderController::class, 'backup']);
+            Route::get('{folder:uuid}/versions', [FolderController::class, 'versions']);
+            Route::post('{folder:uuid}/sync-runs', [FolderController::class, 'startSync']);
+            Route::get('{folder:uuid}/sync-runs', [FolderController::class, 'syncRuns']);
+            Route::get('{folder:uuid}/conflicts', [FolderController::class, 'conflicts']);
+            Route::post('{folder:uuid}/conflicts/{conflict:uuid}/resolve', [FolderController::class, 'resolveConflict']);
+            Route::get('{folder:uuid}/deletions', [FolderController::class, 'deletions']);
         });
 
         Route::prefix('backup-jobs')->group(function () {

@@ -3,6 +3,7 @@
 namespace App\Modules\Storage\Models;
 
 use App\Modules\Devices\Models\Device;
+use App\Modules\Folders\Models\FolderConfig;
 use App\Modules\Storage\Enums\BackupJobStatus;
 use App\Modules\Tally\Models\TallyCompany;
 use App\Modules\Tenancy\Concerns\BelongsToTenant;
@@ -23,6 +24,7 @@ class BackupJob extends Model
         'device_id',
         'tally_company_id',
         'backup_schedule_id',
+        'folder_config_id',
         'name',
         'source_type',
         'status',
@@ -76,5 +78,10 @@ class BackupJob extends Model
     public function tallyCompany(): BelongsTo
     {
         return $this->belongsTo(TallyCompany::class, 'tally_company_id');
+    }
+
+    public function folderConfig(): BelongsTo
+    {
+        return $this->belongsTo(FolderConfig::class, 'folder_config_id');
     }
 }

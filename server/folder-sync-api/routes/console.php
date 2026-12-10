@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Billing\Jobs\ExpireGracePeriods;
+use App\Modules\Folders\Jobs\RecoverFolderSyncRuns;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,5 +27,10 @@ Schedule::command('storage:collect-garbage')
 
 Schedule::job(ExpireGracePeriods::class)
     ->dailyAt('01:30')
+    ->withoutOverlapping(30)
+    ->onOneServer();
+
+Schedule::job(RecoverFolderSyncRuns::class)
+    ->hourly()
     ->withoutOverlapping(30)
     ->onOneServer();

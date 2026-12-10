@@ -48,6 +48,7 @@ return [
         'replicate_after_commit' => env('FS_REPLICATE', true),
         'max_chunk_bytes' => (int) env('FS_MAX_CHUNK_BYTES', 2 * 1024 * 1024),
         'max_manifest_bytes' => (int) env('FS_MAX_MANIFEST_BYTES', 50 * 1024 * 1024),
+        'max_file_bytes' => (int) env('FS_MAX_FILE_BYTES', 5 * 1024 * 1024 * 1024),
         'job_ttl_minutes' => (int) env('FS_JOB_TTL_MINUTES', 180),
         'gc_grace_days' => (int) env('FS_GC_GRACE_DAYS', 14),
         'gc_batch_size' => (int) env('FS_GC_BATCH', 100),
