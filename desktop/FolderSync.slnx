@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FolderSync.App/FolderSync.App.csproj" />
+    <Project Path="src/FolderSync.Core/FolderSync.Core.csproj" />
+    <Project Path="src/FolderSync.Worker/FolderSync.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FolderSync.Core.Tests/FolderSync.Core.Tests.csproj" />
+  </Folder>
+</Solution>

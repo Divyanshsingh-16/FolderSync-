@@ -1,0 +1,79 @@
+<Page x:Class="FolderSync.App.Views.DashboardPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="Dashboard">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32">
+            <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <TextBlock Text="Loading…" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,12" />
+
+            <WrapPanel>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Account" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding AccountName}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Subscription" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding SubscriptionName}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Storage used" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding StorageUsed}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Background service" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding ServiceStatus}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Last successful backup" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding LastSuccessfulBackup}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Next scheduled backup" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding NextScheduledBackup}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Active backup jobs" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding ActiveJobs}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="280">
+                    <StackPanel>
+                        <TextBlock Text="Failed operations" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding FailedOperations}" />
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Configured Tally companies" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding TallyCompanies}" />
+                    <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource MutedText}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="General folders on legal hold" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding GeneralFolders}" />
+                    <TextBlock Text="General folders are managed by the background service." Style="{StaticResource MutedText}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

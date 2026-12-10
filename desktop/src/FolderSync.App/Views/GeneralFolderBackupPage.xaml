@@ -1,0 +1,41 @@
+<Page x:Class="FolderSync.App.Views.GeneralFolderBackupPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="General folder backup">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32" MaxWidth="860">
+            <TextBlock Text="General folder backup" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Backup, restore and two-way synchronisation are separate configurations. The background service owns scheduling and execution." Style="{StaticResource MutedText}" Margin="0,0,0,16" />
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Add a folder" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Absolute folder path" />
+                    <TextBox Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Folder path" />
+                    <TextBlock Text="Include rules (comma separated globs)" />
+                    <TextBox Text="{Binding IncludeRules, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Include rules" />
+                    <TextBlock Text="Exclude rules" />
+                    <TextBox Text="{Binding ExcludeRules, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Exclude rules" />
+                    <TextBlock Text="Extension filters" />
+                    <TextBox Text="{Binding ExtensionFilters, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Extension filters" />
+                    <Button Content="Add folder" Command="{Binding AddFolderCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Snapshots" Style="{StaticResource SectionTitle}" />
+                    <ListBox ItemsSource="{Binding Snapshots}" Height="200" AutomationProperties.Name="Snapshots">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Uuid}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource MutedText}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

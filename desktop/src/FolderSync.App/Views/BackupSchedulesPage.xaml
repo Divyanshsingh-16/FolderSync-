@@ -1,0 +1,47 @@
+<Page x:Class="FolderSync.App.Views.BackupSchedulesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="Backup schedules">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32" MaxWidth="860">
+            <TextBlock Text="Backup schedules" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Cron format: HH MM * * * (24-hour). Schedules are executed by the server scheduler." Style="{StaticResource MutedText}" Margin="0,0,0,16" />
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Company" Style="{StaticResource SectionTitle}" />
+                    <ComboBox ItemsSource="{Binding Companies}" SelectedItem="{Binding SelectedCompany}" DisplayMemberPath="Name"
+                              AutomationProperties.Name="Company" />
+                    <TextBlock Text="Cron expression" />
+                    <TextBox Text="{Binding CronExpression, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cron expression" />
+                    <TextBlock Text="Timezone" />
+                    <TextBox Text="{Binding Timezone, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timezone" />
+                    <TextBlock Text="Capture method" />
+                    <ComboBox SelectedValue="{Binding CaptureMethod}" SelectedValuePath="Content" AutomationProperties.Name="Capture method">
+                        <ComboBoxItem Content="vss" />
+                        <ComboBoxItem Content="strict_closed" />
+                        <ComboBoxItem Content="plain_folder" />
+                    </ComboBox>
+                    <Button Content="Create schedule" Command="{Binding CreateScheduleCommand}" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Existing schedules" Style="{StaticResource SectionTitle}" />
+                    <DataGrid ItemsSource="{Binding Schedules}" AutoGenerateColumns="False" IsReadOnly="True" Height="220">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Cron" Binding="{Binding CronExpression}" Width="100" />
+                            <DataGridTextColumn Header="Timezone" Binding="{Binding Timezone}" Width="140" />
+                            <DataGridTextColumn Header="Method" Binding="{Binding CaptureMethod}" Width="150" />
+                            <DataGridTextColumn Header="Next run" Binding="{Binding NextRunAt}" Width="200" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource MutedText}" />
+                    <Button Content="Refresh" Command="{Binding LoadCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

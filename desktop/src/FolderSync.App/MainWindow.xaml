@@ -1,0 +1,39 @@
+﻿<Window x:Class="FolderSync.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FolderSync" Height="760" Width="1180" MinHeight="600" MinWidth="900"
+        Background="{StaticResource BackgroundBrush}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="20">
+                    <TextBlock Text="FolderSync" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="Backup and recovery" Style="{StaticResource MutedText}" FontSize="12" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12,0,12,16">
+                        <Button Content="Dashboard" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoDashboard" />
+                        <Button Content="Tally backup" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoTallyBackup" />
+                        <Button Content="Tally folders" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoTallyFolders" />
+                        <Button Content="General folders" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoGeneralFolders" />
+                        <Button Content="Schedules" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSchedules" />
+                        <Button Content="Backup history" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoHistory" />
+                        <Button Content="Restores" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoRestores" />
+                        <Button Content="Devices" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoDevices" />
+                        <Button Content="Subscription" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSubscription" />
+                        <Button Content="Activity logs" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoActivityLogs" />
+                        <Button Content="Settings" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSettings" />
+                        <Button Content="Sign in" HorizontalAlignment="Stretch" Margin="0,16,0,4" Click="GoLogin" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Frame Grid.Column="1" x:Name="ContentFrame" NavigationUIVisibility="Hidden" />
+    </Grid>
+</Window>

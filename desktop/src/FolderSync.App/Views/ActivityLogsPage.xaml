@@ -1,0 +1,16 @@
+<Page x:Class="FolderSync.App.Views.ActivityLogsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Title="Activity logs">
+    <StackPanel Margin="32">
+        <TextBlock Text="Activity logs" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="Local records from the background service. Structured logs are also written to the log folder." Style="{StaticResource MutedText}" Margin="0,0,0,16" />
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <ListBox ItemsSource="{Binding Logs}" Height="420" AutomationProperties.Name="Activity logs" />
+                <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource MutedText}" />
+                <Button Content="Refresh" Command="{Binding LoadCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Page>
