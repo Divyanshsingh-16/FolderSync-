@@ -1,4 +1,7 @@
+using System.ComponentModel;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
@@ -13,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Win32.SafeHandles;
 
 namespace FolderSync.Worker;
 
@@ -78,33 +82,126 @@ public sealed class WorkerIpcServer : BackgroundService
         }
     }
 
+    private const uint PipeAccessDuplex = 0x00000003;
+    private const uint FileFlagOverlapped = 0x40000000;
+    private const uint PipeTypeByte = 0x00000000;
+    private const uint PipeReadModeByte = 0x00000000;
+    private const uint PipeWait = 0x00000000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool InheritHandle;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafePipeHandle CreateNamedPipe(
+        string lpName,
+        uint dwOpenMode,
+        uint dwPipeMode,
+        uint nMaxInstances,
+        uint nOutBufferSize,
+        uint nInBufferSize,
+        uint nDefaultTimeOut,
+        IntPtr lpSecurityAttributes);
+
+    /// <summary>
+    /// Builds the DACL applied when the pipe is created. Only the service
+    /// identity, SYSTEM and Administrators are allowed; Everyone,
+    /// Authenticated Users and Anonymous are never granted access.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static PipeSecurity BuildPipeSecurity()
+    {
+        var security = new PipeSecurity();
+        var current = WindowsIdentity.GetCurrent();
+        if (current.User is not null)
+        {
+            security.AddAccessRule(new PipeAccessRule(current.User, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        }
+
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Allow));
+        return security;
+    }
+
     private NamedPipeServerStream CreatePipe()
     {
-        var pipe = new NamedPipeServerStream(
+        if (OperatingSystem.IsWindows())
+        {
+            return CreateWindowsPipe();
+        }
+
+        return new NamedPipeServerStream(
             _options.PipeName,
             PipeDirection.InOut,
             1,
             PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous);
+    }
 
-        if (OperatingSystem.IsWindows())
+    [SupportedOSPlatform("windows")]
+    private NamedPipeServerStream CreateWindowsPipe()
+    {
+        // Apply the DACL at creation time: post-creation SetAccessControl fails
+        // because the server handle does not carry WRITE_DAC for standard users.
+        var descriptor = BuildPipeSecurity().GetSecurityDescriptorBinaryForm();
+        var descriptorPointer = Marshal.AllocHGlobal(descriptor.Length);
+        try
         {
-            var security = new PipeSecurity();
-            var current = WindowsIdentity.GetCurrent();
-            if (current.User is not null)
+            Marshal.Copy(descriptor, 0, descriptorPointer, descriptor.Length);
+            var attributes = new SecurityAttributes
             {
-                security.AddAccessRule(new PipeAccessRule(current.User, PipeAccessRights.ReadWrite, AccessControlType.Allow));
-            }
-            security.AddAccessRule(new PipeAccessRule(
-                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-                PipeAccessRights.FullControl, AccessControlType.Allow));
-            security.AddAccessRule(new PipeAccessRule(
-                new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-                PipeAccessRights.FullControl, AccessControlType.Allow));
-            pipe.SetAccessControl(security);
-        }
+                Length = Marshal.SizeOf<SecurityAttributes>(),
+                SecurityDescriptor = descriptorPointer,
+                InheritHandle = false,
+            };
+            var attributesPointer = Marshal.AllocHGlobal(attributes.Length);
+            try
+            {
+                Marshal.StructureToPtr(attributes, attributesPointer, false);
+                var handle = CreateNamedPipe(
+                    $@"\\.\pipe\{_options.PipeName}",
+                    PipeAccessDuplex | FileFlagOverlapped,
+                    PipeTypeByte | PipeReadModeByte | PipeWait,
+                    1,
+                    4096,
+                    4096,
+                    0,
+                    attributesPointer);
+                var error = Marshal.GetLastWin32Error();
+                if (handle.IsInvalid)
+                {
+                    handle.Dispose();
+                    throw new Win32Exception(error, $"Could not create named pipe '{_options.PipeName}'.");
+                }
 
-        return pipe;
+                try
+                {
+                    return new NamedPipeServerStream(PipeDirection.InOut, true, false, handle);
+                }
+                catch
+                {
+                    handle.Dispose();
+                    throw;
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(attributesPointer);
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(descriptorPointer);
+        }
     }
 
     private async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken ct)

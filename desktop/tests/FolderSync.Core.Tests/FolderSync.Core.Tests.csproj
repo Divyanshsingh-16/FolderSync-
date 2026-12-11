@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FolderSync.Core\FolderSync.Core.csproj" />
+    <ProjectReference Include="..\..\src\FolderSync.Worker\FolderSync.Worker.csproj" />
   </ItemGroup>
 
 </Project>

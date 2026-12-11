@@ -10,16 +10,19 @@ P2-01 through P2-15 has one matching section below.
 
 | Field | Value |
 |---|---|
-| Tester | |
-| Date / time | |
-| Windows edition / build | |
-| Machine / VM name | |
-| Service account | |
-| Standard test user | |
-| API base URL used | |
-| Worker version / commit | |
-| WPF version / commit | |
-| Installer version / hash | |
+| Tester | OpenCode agent on `LAPTOP-1QC9KIVO`, user `laptop-1qc9kivo\keshav` (shell not elevated: `IsInRole(Administrator) = False`, integrity `S-1-16-8192`) |
+| Date / time | 2026-12-10 23:30–23:42 UTC+05:30 |
+| Windows edition / build | Microsoft Windows 11 Home Single Language, version 10.0.26300, build 26300, x64 |
+| Machine / VM name | LAPTOP-1QC9KIVO (physical machine) |
+| Service account | Not installed — no service exists; SCM name standardized in code and docs as `FolderSyncWorker` (`WorkerOptions.WindowsServiceName`); display name `FolderSync Background Service` is set by the install command. Actual SCM state remains unverified because service installation is out of scope for this pass. |
+| Standard test user | Not provided — P2-06 and P2-15 negative tests remain NOT RUN |
+| API base URL used | `http://localhost:8001` (test-only override in `C:\FolderSync\evidence\worker-run\appsettings.json`; no live API was available) |
+| Worker version / commit | `b44478b3fc4fb08fe15ec0c62e12225aa1798f51` |
+| WPF version / commit | `b44478b3fc4fb08fe15ec0c62e12225aa1798f51` |
+| Installer version / hash | None — no installer project exists; P2-13/P2-14 NOT RUN |
+
+Repository root used for all commands: `C:\Users\keshav\FolderSYnc\FolderSync-` (the paths in `windows-runtime-validation.md` referring to `C:\src\FolderSync` do not exist on this machine).
+Raw command output is stored under `C:\FolderSync\evidence\` (outside the repository). This is execution evidence on real Windows 11, not macOS or CI.
 
 ## Evidence conventions
 
@@ -30,32 +33,178 @@ P2-01 through P2-15 has one matching section below.
 - A failed test must record an error code or log excerpt; "did not work" is insufficient.
 - Every reproduced defect gets an ID `P2-Dnn` and an automated test reference.
 
-## Test results
+## Build and automated-test evidence (Phase 3)
 
-### P2-01 — Publish WPF application — NOT RUN
+All commands were run from `C:\Users\keshav\FolderSYnc\FolderSync-\desktop`.
 
 ```text
-Command:
-Exit code:
-Artifact path:
-SHA-256:
-Screenshot:
-Result: NOT RUN
-Defect ID:
-Automated test:
+dotnet --info                                            exit 0
+  SDK 10.0.401, MSBuild 18.9.11, runtimes 10.0.12
+  (Microsoft.NETCore.App / AspNetCore.App / WindowsDesktop.App); global.json not found
+dotnet restore FolderSync.slnx                           exit 0  ("All projects are up-to-date for restore.")
+dotnet build FolderSync.slnx -c Release --no-restore     exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build        exit 1  (initial run: Failed 1, Passed 19, Total 20)
+  --logger "trx;LogFileName=core.trx"
 ```
 
-### P2-02 — Publish Worker Service — NOT RUN
+Initial failing test (captured verbatim in `C:\FolderSync\evidence\test.log` and `testresults\core.trx`):
 
 ```text
-Command:
-Exit code:
-Artifact path:
-SHA-256:
-Screenshot:
-Result: NOT RUN
-Defect ID:
-Automated test:
+Failed FolderSync.Core.Tests.Files.FileStabilityDetectorTest.WaitUntilStableAsync_ReturnsChangedForActivelyModifiedFile
+Error Message: Assert.Equal() Failure: Values differ
+Expected: Changed
+Actual:   Stable
+Stack Trace: ...FileStabilityDetectorTest.cs:line 47
+```
+
+The same test failed on 6/6 isolated reruns (`test-flakiness.log`). A dedicated-thread diagnostic (`stability-diagnostic.log`) showed the writer's first append landing at 24–29 ms while the detector sampled a 20 ms window at t=0 and t≈27 ms, returning `Stable`. Root cause: the test's `Task.Run` scheduling assumption, not the production 1500 ms stability interval. An automated regression test `WaitUntilStableAsync_ReturnsChangedWhenModifiedDuringSampleWindow` was added and the two tests were changed to use a dedicated writer thread that modifies the file continuously until the detector returns. No application code was changed.
+
+```text
+dotnet build FolderSync.slnx -c Release --no-restore     exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build        exit 0  (Passed 21, Failed 0, Total 21)
+  --logger "trx;LogFileName=core-final.trx"
+5 consecutive full-suite reruns: 21/21 passed each time (test-repeat.log)
+```
+
+### WPF execution (build output)
+
+```text
+Command: Start-Process ...\src\FolderSync.App\bin\Release\net10.0-windows\FolderSync.App.exe
+Result: process stayed alive with MainWindowTitle "FolderSync", but startup aborted with an
+        unhandled XamlParseException (wpf-stderr.log):
+  System.Exception: Cannot find resource named 'BooleanToVisibilityConverter'. Resource names are case sensitive.
+  at FolderSync.App.Views.LoginPage.InitializeComponent() in LoginPage.xaml:line 1
+  at FolderSync.App.App.OnStartup(...) in App.xaml.cs:line 82
+Screenshot: C:\FolderSync\evidence\wpf-launch.png (shows the desktop, not a usable FolderSync window)
+Defect: P2-D02
+```
+
+### Worker console execution (build output)
+
+```text
+Working directory: C:\FolderSync\evidence\worker-run (test-only appsettings.json)
+Command: Start-Process ...\src\FolderSync.Worker\bin\Release\net10.0\FolderSync.Worker.exe
+Result: exit after ~0.1 s; worker-test.db and logs\worker-20261210.log were created,
+        then the IPC hosted service failed (worker-stdout.log):
+  System.UnauthorizedAccessException: Attempted to perform an unauthorized operation.
+  at System.IO.Pipes.PipeSecurity.Persist(SafeHandle handle)
+  at FolderSync.Worker.WorkerIpcServer.CreatePipe() in WorkerIpcServer.cs:line 104
+  FTL: BackgroundServiceExceptionBehavior StopHost — host stopped
+Defect: P2-D03
+```
+
+## Fix verification (approved fixes, 2026-12-11)
+
+Scope: P2-D02, P2-D03, P2-D04 and service-name standardization only. No service installation or elevated permission tests were performed.
+
+```text
+dotnet restore FolderSync.slnx                          exit 0
+dotnet build FolderSync.slnx -c Release --no-restore   exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build       exit 0  (Passed 22, Failed 0, Total 22)
+  --logger "trx;LogFileName=core-fixed-final.trx"
+  Includes new automated test WorkerIpcServerTest.BuildPipeSecurity_AllowsOnlyServiceIdentitySystemAndAdministrators
+  which asserts: current service identity = ReadWrite, S-1-5-18 = FullControl,
+  S-1-5-32-544 = FullControl, no Deny rules, and no S-1-1-0 / S-1-5-11 /
+  S-1-5-7 / S-1-5-32-545 ACEs.
+```
+
+Publish (win-x64, self-contained, single-file):
+
+```text
+FolderSync.App.exe    C:\FolderSync\publish\app\FolderSync.App.exe
+  length 133,470,167; SHA-256 2743E2EE2EAF57E797BECAAD61015953873019B22F098C6D0E0D96AF8085F08F
+FolderSync.Worker.exe C:\FolderSync\publish\worker\FolderSync.Worker.exe
+  length  79,352,881; SHA-256 A83ACD5A073E4307111B48CF11494BC53E89472CBFAF8B5B82017FD4D6A41804
+Both publishes exit 0. Worker publish now embeds the native SQLite library
+(e_sqlite3.dll is no longer a sidecar file): IncludeNativeLibrariesForSelfExtract=true.
+```
+
+WPF verification:
+
+```text
+Published EXE launched; stderr length 0; MainWindowTitle "FolderSync".
+Window captured directly with PrintWindow (1180 x 760): C:\FolderSync\evidence\wpf-window.png
+shows the rendered navigation rail and the "Sign in to FolderSync" LoginPage.
+Both pages verified to resolve their converters:
+  App.xaml resources loaded
+  LoginPage.xaml: parsed as System.Windows.Controls.Page
+  DashboardPage.xaml: parsed as System.Windows.Controls.Page
+  BooleanToVisibilityConverter resource: BooleanToVisibilityConverter
+Evidence: wpf-pages-verify3.log, wpf-window-capture2.log, wpf-fixed5-stderr.log
+```
+
+Worker verification (published single-file EXE, test-only config in `C:\FolderSync\evidence\worker-run`):
+
+```text
+Process remained alive after 12 s (no crash); worker-test.db was created.
+stdout: [INF] FolderSync IPC server listening on foldersync-validation
+        [INF] Recovered 0 interrupted job(s)
+No DllNotFoundException, no UnauthorizedAccessException, stderr empty.
+Evidence: worker-fixed.log, worker-fixed-stdout.log, worker-pipe-acl.log
+Named-pipe DACL composition is verified by the automated test above (same BuildPipeSecurity()
+method used by creation-time CreateNamedPipe); live ACL dump with accesschk was unavailable.
+```
+
+Service-name standardization:
+
+```text
+Code: WorkerOptions.WindowsServiceName = "FolderSyncWorker"; Program.cs uses it in
+      AddWindowsService(...). Fatal log text also uses "FolderSyncWorker".
+Docs: windows-runtime-validation.md, windows-service-install.md and this file use
+      SCM name FolderSyncWorker; display name remains "FolderSync Background Service".
+Verification: compile-time/automated inspection only. Actual SCM Name/DisplayName cannot
+      be verified until service installation is performed (P2-03 remains NOT RUN).
+```
+
+## Test results
+
+### P2-01 — Publish WPF application — PASS
+
+```text
+Command: dotnet publish src\FolderSync.App\FolderSync.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o C:\FolderSync\publish\app
+Exit code: 0
+Artifact path: C:\FolderSync\publish\app\FolderSync.App.exe (133,470,167 bytes)
+SHA-256: 2743E2EE2EAF57E797BECAAD61015953873019B22F098C6D0E0D96AF8085F08F
+Publish inventory: publish-fixed-inventory.txt (D3DCompiler_47_cor3.dll, e_sqlite3.dll,
+  PenImc_cor3.dll, PresentationNative_cor3.dll, vcruntime140_cor3.dll, wpfgfx_cor3.dll)
+Runtime check: launched successfully, stderr empty, rendered window captured at
+  C:\FolderSync\evidence\wpf-window.png (see fix verification above)
+Result: PASS
+Defect ID: P2-D02 — verified fixed (BooleanToVisibilityConverter registered in App.xaml);
+  LoginPage.xaml and DashboardPage.xaml both parse with the resource present.
+```
+
+### P2-02 — Publish Worker Service — PASS
+
+```text
+Command: dotnet publish src\FolderSync.Worker\FolderSync.Worker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o C:\FolderSync\publish\worker
+Exit code: 0
+Artifact path: C:\FolderSync\publish\worker\FolderSync.Worker.exe (79,352,881 bytes)
+SHA-256: A83ACD5A073E4307111B48CF11494BC53E89472CBFAF8B5B82017FD4D6A41804
+Required config present in publish output: appsettings.json, appsettings.Development.json
+Runtime check of this exact single-file EXE: PASS — SQLite initialized, DB created,
+  IPC server listening, no DllNotFoundException or UnauthorizedAccessException
+Result: PASS
+Defect ID: P2-D04 verified fixed (IncludeNativeLibrariesForSelfExtract=true);
+  P2-D03 verified fixed (creation-time DACL; worker stays running as standard user).
+Automated test: WorkerIpcServerTest.BuildPipeSecurity_AllowsOnlyServiceIdentitySystemAndAdministrators (added).
+```
+
+### Additional publish evidence (Phase 4)
+
+```text
+win-arm64 WPF: dotnet publish ... -r win-arm64 ... exit 0
+  C:\FolderSync\publish\app-arm64\FolderSync.App.exe (149,096,327 bytes)
+  SHA-256 D4D9B66903510DA5B1BFCF2C56F70C710F4D0BDEDDCDF8B7FE81ACEBC71BC001
+win-arm64 Worker: dotnet publish ... -r win-arm64 ... exit 0
+  C:\FolderSync\publish\worker-arm64\FolderSync.Worker.exe (86,340,632 bytes)
+  SHA-256 95B013058025FBFA66A2BD350D9E004D874428876A404636D15E9616F972D687
+Self-contained: yes (single-file EXEs of 77–149 MB plus native DLLs such as e_sqlite3.dll).
+These arm64 artifacts and hashes were produced before the approved fixes and were not rebuilt
+in this pass; they are historical evidence only.
+Fix variant verified: -p:IncludeNativeLibrariesForSelfExtract=true removed the e_sqlite3
+  DllNotFoundException (worker-embednative-stdout.log), after which only P2-D03 remained.
+No installer was created.
 ```
 
 ### P2-03 — Install / uninstall service — NOT RUN
@@ -284,22 +433,34 @@ Automated test:
 
 | ID | Test | Description | Evidence | Automated test | Fixed commit |
 |---|---|---|---|---|---|
-| P2-D01 | | | | | |
+| P2-D01 | `dotnet test` | `WaitUntilStableAsync_ReturnsChangedForActivelyModifiedFile` returned `Stable` instead of `Changed`; 6/6 isolated reruns failed. Root cause: test assumed a 15 ms `Task.Run` append lands inside a 20 ms sampling window; xUnit thread-pool delay put the append at 24–29 ms. Production interval is 1500 ms. Fix applied to test code only: dedicated writer thread plus new regression test `WaitUntilStableAsync_ReturnsChangedWhenModifiedDuringSampleWindow`. | `test.log`, `test-flakiness.log`, `stability-diagnostic.log`, `testresults\core-final.trx` | Added: `WaitUntilStableAsync_ReturnsChangedWhenModifiedDuringSampleWindow`; 21/21 passed 6/6 runs | No application code change |
+| P2-D02 | WPF execution / P2-01 | `XamlParseException`: missing `BooleanToVisibilityConverter` resource at `LoginPage.xaml:19` and `DashboardPage.xaml:9`. Fixed by registering `<BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />` in `App.xaml`. | `wpf-stderr.log`, `wpf-fixed5-stderr.log`, `wpf-pages-verify3.log`, `wpf-window.png` | Verified: both page XAML files parse with the resource; window renders | Verified fixed (working tree, uncommitted) |
+| P2-D03 | Worker console execution | `UnauthorizedAccessException` from `PipeSecurity.Persist`; pipe handle lacked `WRITE_DAC`. Fixed by applying the DACL at creation time via `CreateNamedPipe` + `SECURITY_ATTRIBUTES` built from the same `BuildPipeSecurity()` rules (service identity ReadWrite, SYSTEM and Administrators FullControl; no Everyone/Anonymous/Authenticated Users/Users). | `worker-console.log`, `worker-fixed.log`, `worker-pipe-acl.log`, `testresults\core-fixed-final.trx` | Added `WorkerIpcServerTest.BuildPipeSecurity_AllowsOnlyServiceIdentitySystemAndAdministrators`; published worker stays alive and IPC listens under a standard user | Verified fixed (working tree, uncommitted) |
+| P2-D04 | Published worker runtime | Single-file worker threw `DllNotFoundException` for `e_sqlite3`. Fixed by `<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>` in `FolderSync.Worker.csproj`. | `worker-published-stdout.log`, `worker-fixed-stdout.log`, `publish-fixed-inventory.txt` | Verified: published EXE runs, creates SQLite DB, no DllNotFound | Verified fixed (working tree, uncommitted) |
 
 ## Evidence index
 
 | File | Test | Captured by | Date |
 |---|---|---|---|
-| | | | |
+| `C:\FolderSync\evidence\environment.txt`, `dotnet-info.txt` | Phase 2/3 environment | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\restore.log`, `build-release.log`, `test.log`, `testresults\core.trx` | Build + initial test run | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\test-flakiness.log`, `stability-diagnostic.log`, `test-repeat.log`, `testresults\core-final.trx` | P2-D01 | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\wpf-launch.log`, `wpf-launch2.log`, `wpf-stderr.log`, `wpf-launch.png`, `wpf-published-stderr.log` | P2-D02 | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\worker-console.log`, `worker-stdout.log`, `worker-fix-variants.log`, `pipe-acl-sections.log`, `pipe-constructors.log` | P2-D03 | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\publish-*.log`, `publish-inventory.txt`, `publish-arm64-inventory.txt`, `publish-hashes.txt`, `worker-published.log` | P2-01/P2-02/P2-D04 | OpenCode agent | 2026-12-10 |
+| `C:\FolderSync\evidence\build-fixed.log`, `build-final2.log`, `test-fixed-final.log`, `testresults\core-fixed-final.trx` | Build/test after fixes | OpenCode agent | 2026-12-11 |
+| `C:\FolderSync\evidence\publish-app-fixed.log`, `publish-worker-fixed.log`, `publish-fixed-inventory.txt`, `publish-fixed-hashes.txt` | P2-01/P2-02 after fixes | OpenCode agent | 2026-12-11 |
+| `C:\FolderSync\evidence\wpf-pages-verify3.log`, `wpf-window.png`, `wpf-window-capture2.log`, `wpf-fixed5-stderr.log` | P2-D02 verification | OpenCode agent | 2026-12-11 |
+| `C:\FolderSync\evidence\worker-fixed.log`, `worker-fixed-stdout.log`, `worker-pipe-acl.log` | P2-D03/P2-D04 verification | OpenCode agent | 2026-12-11 |
 
 ## Sign-off
 
-All tests remain `NOT RUN` until executed on Windows.
+P2-01 and P2-02 were executed as recorded above. P2-03 through P2-15 remain `NOT RUN`: no elevated shell, no standard test user, no reachable API and no installer were available. Do not treat any runtime result as production readiness.
 
 | Role | Name | Date | Result |
 |---|---|---|---|
-| Tester | | | NOT RUN |
+| Tester | OpenCode agent / keshav | 2026-12-10/11 | P2-01 PASS, P2-02 PASS, P2-03–P2-15 NOT RUN |
 | Reviewer | | | NOT RUN |
 | Release manager | | | NOT RUN |
 
-**Overall Windows runtime status:** NOT VALIDATED.
+**Overall Windows runtime status:** NOT VALIDATED. macOS compile success and CI builds do not satisfy any P2 runtime item.

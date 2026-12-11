@@ -3,6 +3,7 @@ namespace FolderSync.Core.Options;
 public sealed class WorkerOptions
 {
     public const string SectionName = "FolderSync";
+    public const string WindowsServiceName = "FolderSyncWorker";
 
     public string ApiBaseUrl { get; set; } = "https://api.foldersync.cloud";
 

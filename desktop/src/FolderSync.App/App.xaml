@@ -4,6 +4,7 @@
              xmlns:converters="clr-namespace:FolderSync.App.Converters">
     <Application.Resources>
         <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <SolidColorBrush x:Key="BackgroundBrush" Color="#F5F6F8" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
         <SolidColorBrush x:Key="BorderBrush" Color="#D9DEE5" />

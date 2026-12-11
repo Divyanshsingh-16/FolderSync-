@@ -31,24 +31,61 @@ public class FileStabilityDetectorTest
         try
         {
             await File.WriteAllTextAsync(path, "initial");
-            var detector = new FileStabilityDetector();
-            var writer = Task.Run(async () =>
-            {
-                for (var index = 0; index < 6; index++)
-                {
-                    await Task.Delay(15);
-                    await File.AppendAllTextAsync(path, "more data");
-                }
-            });
 
-            var result = await detector.WaitUntilStableAsync(path, TimeSpan.FromMilliseconds(20), CancellationToken.None);
-            await writer;
+            var result = await DetectWithContinuousWriterAsync(path, TimeSpan.FromMilliseconds(150));
 
             Assert.Equal(StabilityResult.Changed, result);
         }
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task WaitUntilStableAsync_ReturnsChangedWhenModifiedDuringSampleWindow()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, "initial");
+
+            var result = await DetectWithContinuousWriterAsync(path, TimeSpan.FromMilliseconds(100));
+
+            Assert.Equal(StabilityResult.Changed, result);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static async Task<StabilityResult> DetectWithContinuousWriterAsync(string path, TimeSpan sampleInterval)
+    {
+        var detector = new FileStabilityDetector();
+        using var stop = new CancellationTokenSource();
+        var writer = new Thread(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                File.AppendAllText(path, "more data");
+                Thread.Sleep(5);
+            }
+        })
+        {
+            IsBackground = true,
+        };
+
+        writer.Start();
+        try
+        {
+            SpinWait.SpinUntil(() => new FileInfo(path).Length > 7, TimeSpan.FromSeconds(5));
+            return await detector.WaitUntilStableAsync(path, sampleInterval, CancellationToken.None);
+        }
+        finally
+        {
+            stop.Cancel();
+            writer.Join();
         }
     }
 

@@ -28,6 +28,7 @@ Run PowerShell **as Administrator** from the publish folder:
 $service = "FolderSyncWorker"
 $path = (Resolve-Path .\FolderSync.Worker.exe).Path
 
+# SCM name: FolderSyncWorker; display name: FolderSync Background Service.
 New-Service -Name $service `
   -DisplayName "FolderSync Background Service" `
   -Description "Processes FolderSync backup jobs and synchronisation." `

@@ -20,7 +20,7 @@ try
 {
     var builder = Host.CreateApplicationBuilder(args);
 
-    builder.Services.AddWindowsService(options => options.ServiceName = "FolderSync Worker");
+    builder.Services.AddWindowsService(options => options.ServiceName = WorkerOptions.WindowsServiceName);
 
     var section = builder.Configuration.GetSection(WorkerOptions.SectionName);
     var workerOptions = section.Get<WorkerOptions>() ?? new WorkerOptions();
@@ -47,7 +47,7 @@ try
 }
 catch (Exception exception)
 {
-    Log.Fatal(exception, "FolderSync Worker failed to start");
+    Log.Fatal(exception, "FolderSyncWorker failed to start");
 }
 finally
 {

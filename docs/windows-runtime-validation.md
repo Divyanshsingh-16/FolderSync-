@@ -47,6 +47,7 @@ exist in `desktop/src`. It does not redesign them.
 |---|---|
 | Solution | `desktop/FolderSync.slnx` — Core (net10.0), Worker (net10.0), App (net10.0-windows), Core.Tests |
 | Service lifetime | `builder.Services.AddWindowsService(...)` in `Worker/Program.cs` |
+| Service name | SCM name `FolderSyncWorker` (`WorkerOptions.WindowsServiceName`); display name `FolderSync Background Service` is set by the install command |
 | Hosted services | `WorkerIpcServer` and `Worker` |
 | IPC ACL | Current user of the service process, SYSTEM, Administrators (`WorkerIpcServer.CreatePipe`) |
 | Credentials | DPAPI `LocalMachine` in `Core/Security/CredentialStore.cs`; base64 fallback off Windows |
