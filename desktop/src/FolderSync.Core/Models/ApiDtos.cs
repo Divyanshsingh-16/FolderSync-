@@ -21,7 +21,14 @@ public sealed record UserDto(
 
 public sealed record LoginResponse(
     [property: JsonPropertyName("token")] string Token,
-    [property: JsonPropertyName("user")] UserDto? User);
+    [property: JsonPropertyName("user")] UserDto? User,
+    [property: JsonPropertyName("expires_in_seconds")] int ExpiresInSeconds = 0);
+
+public sealed record DeviceRegistrationResponse(
+    [property: JsonPropertyName("device")] DeviceDto? Device,
+    [property: JsonPropertyName("token")] string Token,
+    [property: JsonPropertyName("abilities")] List<string>? Abilities,
+    [property: JsonPropertyName("expires_in_seconds")] int ExpiresInSeconds = 0);
 
 public sealed record PlanDto(
     [property: JsonPropertyName("code")] string? Code,

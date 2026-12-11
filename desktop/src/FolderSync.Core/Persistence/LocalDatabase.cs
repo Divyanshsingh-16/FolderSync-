@@ -87,6 +87,59 @@ public sealed class LocalDatabase : IDisposable
         return configs;
     }
 
+    public FolderConfig? FindConfig(string path, string mode)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT * FROM sync_configs WHERE path = $path AND mode = $mode LIMIT 1;";
+        command.Parameters.AddWithValue("$path", path);
+        command.Parameters.AddWithValue("$mode", mode);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadConfig(reader) : null;
+    }
+
+    public FolderConfig? GetConfig(long id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT * FROM sync_configs WHERE id = $id LIMIT 1;";
+        command.Parameters.AddWithValue("$id", id);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadConfig(reader) : null;
+    }
+
+    public bool SetConfigEnabled(long id, bool enabled)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE sync_configs SET enabled = $enabled WHERE id = $id;";
+        command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    public bool DeleteConfig(long id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM sync_configs WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    private static FolderConfig ReadConfig(SqliteDataReader reader)
+    {
+        return new FolderConfig(
+            reader.GetInt64(0),
+            reader.GetString(1),
+            reader.GetString(2),
+            reader.GetInt32(3) == 1,
+            reader.IsDBNull(4) ? null : reader.GetString(4),
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            reader.IsDBNull(6) ? null : reader.GetString(6),
+            reader.IsDBNull(7) ? null : DateTimeOffset.Parse(reader.GetString(7)));
+    }
+
     public void UpdateConfigNextRun(long configId, DateTimeOffset nextRunAt)
     {
         using var connection = Open();
@@ -126,10 +179,21 @@ public sealed class LocalDatabase : IDisposable
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT id, job_uuid, api_job_uuid, config_id, path, mode, status, next_run_at, last_error, attempts
-            FROM jobs WHERE status IN ('queued', 'running') ORDER BY id;
+            FROM jobs WHERE status IN ('queued', 'running')
+               OR (status = 'failed' AND attempts < 5)
+            ORDER BY id;
             """;
         using var reader = command.ExecuteReader();
         return ReadJobs(reader);
+    }
+
+    public string? GetJobStatus(string jobUuid)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT status FROM jobs WHERE job_uuid = $uuid LIMIT 1;";
+        command.Parameters.AddWithValue("$uuid", jobUuid);
+        return command.ExecuteScalar() as string;
     }
 
     public int RecoverRunningJobs()

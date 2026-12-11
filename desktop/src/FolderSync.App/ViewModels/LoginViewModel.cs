@@ -1,10 +1,11 @@
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FolderSync.App.Services;
 using FolderSync.App.Views;
 using FolderSync.Core.Http;
 using FolderSync.Core.Ipc;
+using FolderSync.Core.Security;
+using System.Text.Json;
 
 namespace FolderSync.App.ViewModels;
 
@@ -36,29 +37,54 @@ public sealed partial class LoginViewModel : ViewModelBase
 
         try
         {
-            var result = await _api.LoginAsync(Email, Password, CancellationToken.None);
-            _api.SetToken(result.Token);
+            var deviceName = $"FolderSync-{Environment.MachineName}";
 
-            var devices = await _api.GetDevicesAsync(CancellationToken.None);
-            var deviceUuid = devices.FirstOrDefault()?.Uuid;
-
-            _state.SetCredentials(result.Token, result.User?.Name ?? Email, deviceUuid);
-
-            // Hand the credentials to the independent Windows service. A
-            // failure here must not stop the user from using the UI.
-            try
+            // Desktop clients use the token endpoint, then exchange the
+            // short-lived bootstrap token for a device token.
+            var bootstrap = await _api.LoginAsync(Email, Password, deviceName, CancellationToken.None);
+            if (string.IsNullOrWhiteSpace(bootstrap.Token))
             {
-                await _ipc.SendAsync(new IpcRequest(IpcCommands.Login,
-                    System.Text.Json.JsonSerializer.SerializeToElement(new
-                    {
-                        email = Email,
-                        password = Password,
-                        device_uuid = deviceUuid,
-                    })), CancellationToken.None);
+                throw new InvalidOperationException("The API did not return a bootstrap token.");
             }
-            catch (Exception exception)
+
+            _api.SetToken(bootstrap.Token);
+            var registration = await _api.RegisterDeviceAsync(
+                deviceName,
+                MachineIdentity.FingerprintHash(),
+                Environment.OSVersion.VersionString,
+                "10.0",
+                null,
+                CancellationToken.None);
+
+            if (string.IsNullOrWhiteSpace(registration.Token) || registration.Device is null)
             {
-                ErrorMessage = $"Signed in, but the background service is unavailable: {exception.Message}";
+                throw new InvalidOperationException("The API did not return a device token.");
+            }
+
+            var deviceUuid = registration.Device.Uuid;
+            if (string.IsNullOrWhiteSpace(deviceUuid))
+            {
+                throw new InvalidOperationException("The API did not return a device UUID.");
+            }
+
+            _api.SetToken(registration.Token);
+            var userName = bootstrap.User?.Name ?? Email;
+            _state.SetCredentials(registration.Token, userName, deviceUuid);
+
+            // Hand the device token to the service through the secured pipe.
+            // No password is transmitted over IPC.
+            var response = await _ipc.SendAsync(
+                new IpcRequest(IpcCommands.Login, JsonSerializer.SerializeToElement(new
+                {
+                    token = registration.Token,
+                    device_uuid = deviceUuid,
+                    user_name = userName,
+                }, new JsonSerializerOptions(JsonSerializerDefaults.Web))),
+                CancellationToken.None);
+
+            if (!response.Success)
+            {
+                throw new InvalidOperationException(response.Error ?? "The background service rejected the login.");
             }
 
             _navigation.NavigateTo<DashboardPage>();

@@ -25,6 +25,28 @@
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <TextBlock Text="Configured folders" Style="{StaticResource SectionTitle}" />
+                    <ListBox ItemsSource="{Binding ConfiguredFolders}" Height="160" AutomationProperties.Name="Configured folders">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" Content="Enable/Disable" Command="{Binding DataContext.ToggleFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
+                                    <Button Grid.Column="2" Content="Remove" Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
                     <TextBlock Text="Snapshots" Style="{StaticResource SectionTitle}" />
                     <ListBox ItemsSource="{Binding Snapshots}" Height="200" AutomationProperties.Name="Snapshots">
                         <ListBox.ItemTemplate>

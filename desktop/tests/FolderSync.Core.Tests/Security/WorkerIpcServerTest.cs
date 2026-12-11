@@ -48,4 +48,31 @@ public class WorkerIpcServerTest
         Assert.DoesNotContain("S-1-5-7", sids);   // Anonymous Logon
         Assert.DoesNotContain("S-1-5-32-545", sids); // Users
     }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public void BuildPipeSecurity_AddsExplicitClientSid()
+    {
+        const string clientSid = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+
+        var rules = WorkerIpcServer.BuildPipeSecurity([clientSid])
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<PipeAccessRule>();
+
+        Assert.Contains(rules, rule =>
+            ((SecurityIdentifier)rule.IdentityReference).Value == clientSid &&
+            (rule.PipeAccessRights & PipeAccessRights.ReadWrite) == PipeAccessRights.ReadWrite &&
+            rule.AccessControlType == AccessControlType.Allow);
+    }
+
+    [Theory]
+    [SupportedOSPlatform("windows")]
+    [InlineData("S-1-1-0")]
+    [InlineData("S-1-5-11")]
+    [InlineData("S-1-5-7")]
+    [InlineData("S-1-5-32-545")]
+    public void BuildPipeSecurity_RejectsBroadSid(string sid)
+    {
+        Assert.Throws<ArgumentException>(() => WorkerIpcServer.BuildPipeSecurity([sid]));
+    }
 }

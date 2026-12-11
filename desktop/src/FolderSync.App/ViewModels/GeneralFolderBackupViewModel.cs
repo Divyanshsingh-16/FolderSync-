@@ -11,6 +11,7 @@ namespace FolderSync.App.ViewModels;
 
 public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly FolderSyncApiClient _api;
     private readonly IpcClient _ipc;
 
@@ -20,11 +21,13 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
     [ObservableProperty] private string extensionFilters = string.Empty;
 
     public ObservableCollection<SnapshotDto> Snapshots { get; } = [];
+    public ObservableCollection<FolderConfig> ConfiguredFolders { get; } = [];
 
     public GeneralFolderBackupViewModel(FolderSyncApiClient api, IpcClient ipc)
     {
         _api = api;
         _ipc = ipc;
+        _ = LoadFoldersAsync();
     }
 
     [RelayCommand]
@@ -54,6 +57,37 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task LoadFoldersAsync()
+    {
+        try
+        {
+            var response = await _ipc.SendAsync(
+                new IpcRequest(IpcCommands.ListFolders, null), CancellationToken.None);
+            if (!response.Success)
+            {
+                ErrorMessage = response.Error;
+                return;
+            }
+
+            ConfiguredFolders.Clear();
+            if (response.Data is null)
+            {
+                return;
+            }
+
+            var folders = response.Data.Value.Deserialize<List<FolderConfig>>(Json) ?? [];
+            foreach (var folder in folders)
+            {
+                ConfiguredFolders.Add(folder);
+            }
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+        }
+    }
+
+    [RelayCommand]
     private async Task AddFolderAsync()
     {
         Begin();
@@ -74,7 +108,9 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
                 ErrorMessage = response.Error;
                 return;
             }
+
             ErrorMessage = $"Folder registered: {validated}";
+            await LoadFoldersAsync();
         }
         catch (Exception exception)
         {
@@ -84,5 +120,47 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task ToggleFolderAsync(FolderConfig? folder)
+    {
+        if (folder is null)
+        {
+            return;
+        }
+
+        var response = await SendFolderIdAsync(IpcCommands.SetFolderEnabled, folder.Id, !folder.Enabled);
+        if (!response.Success)
+        {
+            ErrorMessage = response.Error;
+            return;
+        }
+
+        await LoadFoldersAsync();
+    }
+
+    [RelayCommand]
+    private async Task RemoveFolderAsync(FolderConfig? folder)
+    {
+        if (folder is null)
+        {
+            return;
+        }
+
+        var response = await SendFolderIdAsync(IpcCommands.RemoveFolder, folder.Id, null);
+        if (!response.Success)
+        {
+            ErrorMessage = response.Error;
+            return;
+        }
+
+        await LoadFoldersAsync();
+    }
+
+    private Task<IpcResponse> SendFolderIdAsync(string command, long id, bool? enabled)
+    {
+        return _ipc.SendAsync(new IpcRequest(command,
+            JsonSerializer.SerializeToElement(new { id, enabled }, Json)), CancellationToken.None);
     }
 }

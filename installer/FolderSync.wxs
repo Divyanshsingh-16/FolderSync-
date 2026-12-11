@@ -1,0 +1,108 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="FolderSync" Manufacturer="FolderSync" Version="1.0.0"
+           UpgradeCode="6F9C3B4E-2A17-4F63-9C11-8D2E4B7A5F10"
+           Compressed="yes" InstallScope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FolderSync is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Feature Id="Main" Title="FolderSync" Level="1">
+      <ComponentGroupRef Id="DesktopFiles" />
+      <ComponentGroupRef Id="WorkerFiles" />
+      <ComponentGroupRef Id="Service" />
+      <ComponentGroupRef Id="Shortcuts" />
+      <ComponentRef Id="ApplicationDataDirectory" />
+      <ComponentRef Id="LogDirectory" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLLOCATION" Name="FolderSync" />
+      </Directory>
+      <Directory Id="CommonAppDataFolder">
+        <Directory Id="FOLDERSYNC_DATA" Name="FolderSync">
+          <Directory Id="FOLDERSYNC_LOGS" Name="logs" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="FolderSync" />
+      </Directory>
+    </Directory>
+
+    <ComponentGroup Id="DesktopFiles" Directory="INSTALLLOCATION">
+      <Component Id="AppExe" Guid="A1000000-0000-4000-8000-000000000001">
+        <File Source="$(var.PublishApp)\FolderSync.App.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative1" Guid="A1000000-0000-4000-8000-000000000002">
+        <File Source="$(var.PublishApp)\D3DCompiler_47_cor3.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative2" Guid="A1000000-0000-4000-8000-000000000003">
+        <File Source="$(var.PublishApp)\e_sqlite3.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative3" Guid="A1000000-0000-4000-8000-000000000004">
+        <File Source="$(var.PublishApp)\PenImc_cor3.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative4" Guid="A1000000-0000-4000-8000-000000000005">
+        <File Source="$(var.PublishApp)\PresentationNative_cor3.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative5" Guid="A1000000-0000-4000-8000-000000000006">
+        <File Source="$(var.PublishApp)\vcruntime140_cor3.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="AppNative6" Guid="A1000000-0000-4000-8000-000000000007">
+        <File Source="$(var.PublishApp)\wpfgfx_cor3.dll" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="WorkerFiles" Directory="INSTALLLOCATION">
+      <Component Id="WorkerExe" Guid="B1000000-0000-4000-8000-000000000001">
+        <File Source="$(var.PublishWorker)\FolderSync.Worker.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="WorkerAppsettings" Guid="B1000000-0000-4000-8000-000000000002" NeverOverwrite="yes">
+        <File Source="$(var.PublishWorker)\appsettings.json" KeyPath="yes" />
+      </Component>
+      <Component Id="WorkerAppsettingsDevelopment" Guid="B1000000-0000-4000-8000-000000000003" NeverOverwrite="yes">
+        <File Source="$(var.PublishWorker)\appsettings.Development.json" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="ApplicationDataDirectory" Directory="FOLDERSYNC_DATA" Guid="C1000000-0000-4000-8000-000000000001">
+      <CreateFolder />
+    </Component>
+
+    <Component Id="LogDirectory" Directory="FOLDERSYNC_LOGS" Guid="C1000000-0000-4000-8000-000000000002">
+      <CreateFolder />
+    </Component>
+
+    <ComponentGroup Id="Service" Directory="INSTALLLOCATION">
+      <Component Id="FolderSyncService" Guid="D1000000-0000-4000-8000-000000000001">
+        <ServiceInstall Id="FolderSyncWorkerService"
+                        Name="FolderSyncWorker"
+                        DisplayName="FolderSync Background Service"
+                        Description="Processes FolderSync backup jobs and synchronisation."
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Account="LocalSystem"
+                        Vital="yes" />
+        <ServiceControl Id="FolderSyncWorkerControl"
+                        Name="FolderSyncWorker"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="Shortcuts" Directory="ApplicationProgramsFolder">
+      <Component Id="StartMenuShortcut" Guid="E1000000-0000-4000-8000-000000000001">
+        <Shortcut Id="AppStart" Name="FolderSync" Target="[INSTALLLOCATION]FolderSync.App.exe" WorkingDirectory="INSTALLLOCATION" />
+        <RegistryValue Root="HKCU" Key="Software\FolderSync\Installed" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="UninstallShortcut" Guid="E1000000-0000-4000-8000-000000000002">
+        <Shortcut Id="Uninstall" Name="Uninstall FolderSync"
+                  Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" />
+        <RegistryValue Root="HKCU" Key="Software\FolderSync\Installed" Name="Uninstall" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Package>
+</Wix>

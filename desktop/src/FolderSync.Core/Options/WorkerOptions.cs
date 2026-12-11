@@ -11,6 +11,13 @@ public sealed class WorkerOptions
 
     public string PipeName { get; set; } = "foldersync-worker";
 
+    /// <summary>
+    /// Explicit client SIDs allowed to connect when the worker runs under a
+    /// different identity (for example LocalSystem). Broad groups such as
+    /// Everyone, Authenticated Users, Anonymous and Users are rejected.
+    /// </summary>
+    public string[] AllowedClientSids { get; set; } = [];
+
     public int PollIntervalSeconds { get; set; } = 30;
 
     public int ReconcileIntervalMinutes { get; set; } = 15;

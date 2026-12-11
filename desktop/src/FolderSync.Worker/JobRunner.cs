@@ -119,13 +119,29 @@ public sealed class JobRunner
                 }
 
                 var missing = await WithRetryAsync(() => api.CheckMissingChunksAsync(apiJobUuid, hashes, ct), ct);
+                _logger.LogDebug("Chunk check for {Path}: {Missing} missing", relativePath, missing.Count);
 
-                if (missing.Count > 0)
+                if (_database.GetJobStatus(job.JobUuid) == "cancelled")
                 {
-                    await WithRetryAsync(async () => await api.UploadFileAsync(
-                        apiJobUuid, relativePath, await File.ReadAllBytesAsync(file, ct),
-                        new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero), ct), ct);
+                    _database.UpsertJob(job with { Status = "cancelled" });
+                    _logger.LogInformation("Backup job {Job} was cancelled", job.JobUuid);
+                    return;
                 }
+
+                // Always send the file even when every chunk exists: the server
+                // appends the manifest entry and deduplicates chunk storage.
+                await using var fileStream = new FileStream(
+                    file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 81920, FileOptions.Asynchronous);
+                await WithRetryAsync(async () =>
+                {
+                    fileStream.Position = 0;
+                    await api.UploadFileAsync(
+                        apiJobUuid,
+                        relativePath,
+                        fileStream,
+                        new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero),
+                        ct);
+                }, ct);
 
                 _database.MarkUploaded(apiJobUuid, relativePath, hashKey, hashes.Count);
             }

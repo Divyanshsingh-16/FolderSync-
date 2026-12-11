@@ -33,9 +33,10 @@ public sealed class WorkerIpcServer : BackgroundService
     private readonly WorkerOptions _options;
     private readonly ILogger<WorkerIpcServer> _logger;
 
-    private sealed record LoginPayload(string Email, string Password, string? DeviceUuid);
+    private sealed record LoginPayload(string Token, string? DeviceUuid, string? UserName);
     private sealed record FolderPayload(string Path, string Mode, string? Include, string? Exclude, string? Extensions);
     private sealed record CancelPayload(string JobUuid);
+    private sealed record FolderIdPayload(long Id, bool? Enabled);
 
     public WorkerIpcServer(
         IServiceScopeFactory scopeFactory,
@@ -66,19 +67,41 @@ public sealed class WorkerIpcServer : BackgroundService
                 break;
             }
 
+            using var requestTimeout = new CancellationTokenSource(IpcTimeouts.Request);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, requestTimeout.Token);
             try
             {
-                var request = await JsonSerializer.DeserializeAsync<IpcRequest>(pipe, Json, stoppingToken);
-                var response = request is null
-                    ? IpcResponse.Fail("The request was empty.")
-                    : await HandleAsync(request, stoppingToken);
-                await JsonSerializer.SerializeAsync(pipe, response, Json, stoppingToken);
-                await pipe.FlushAsync(stoppingToken);
+                var response = await ReadAndHandleAsync(pipe, linked.Token);
+                var responsePayload = JsonSerializer.SerializeToUtf8Bytes(response, Json);
+                await IpcFraming.WriteMessageAsync(pipe, responsePayload, linked.Token);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (IOException exception)
+            {
+                _logger.LogDebug(exception, "IPC client disconnected");
             }
             catch (Exception exception)
             {
                 _logger.LogError(exception, "IPC request failed");
+                await TryWriteErrorAsync(pipe, "The request could not be processed.");
             }
+        }
+    }
+
+    private async Task TryWriteErrorAsync(PipeStream pipe, string error)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(IpcTimeouts.ErrorResponse);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(IpcResponse.Fail(error), Json);
+            await IpcFraming.WriteMessageAsync(pipe, payload, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "Could not send IPC error response");
         }
     }
 
@@ -114,7 +137,7 @@ public sealed class WorkerIpcServer : BackgroundService
     /// Authenticated Users and Anonymous are never granted access.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public static PipeSecurity BuildPipeSecurity()
+    public static PipeSecurity BuildPipeSecurity(IEnumerable<string>? allowedClientSids = null)
     {
         var security = new PipeSecurity();
         var current = WindowsIdentity.GetCurrent();
@@ -129,7 +152,36 @@ public sealed class WorkerIpcServer : BackgroundService
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             PipeAccessRights.FullControl, AccessControlType.Allow));
+
+        foreach (var value in allowedClientSids ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            var sid = new SecurityIdentifier(value);
+            if (IsBroadSid(sid))
+            {
+                throw new ArgumentException($"Broad SID '{value}' cannot be granted IPC access.", nameof(allowedClientSids));
+            }
+
+            security.AddAccessRule(new PipeAccessRule(sid, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        }
+
         return security;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool IsBroadSid(SecurityIdentifier sid)
+    {
+        return sid.IsWellKnown(WellKnownSidType.WorldSid)
+            || sid.IsWellKnown(WellKnownSidType.AuthenticatedUserSid)
+            || sid.IsWellKnown(WellKnownSidType.AnonymousSid)
+            || sid.IsWellKnown(WellKnownSidType.BuiltinUsersSid)
+            || sid.IsWellKnown(WellKnownSidType.NetworkSid)
+            || sid.IsWellKnown(WellKnownSidType.InteractiveSid)
+            || sid.IsWellKnown(WellKnownSidType.BuiltinGuestsSid);
     }
 
     private NamedPipeServerStream CreatePipe()
@@ -152,7 +204,7 @@ public sealed class WorkerIpcServer : BackgroundService
     {
         // Apply the DACL at creation time: post-creation SetAccessControl fails
         // because the server handle does not carry WRITE_DAC for standard users.
-        var descriptor = BuildPipeSecurity().GetSecurityDescriptorBinaryForm();
+        var descriptor = BuildPipeSecurity(_options.AllowedClientSids).GetSecurityDescriptorBinaryForm();
         var descriptorPointer = Marshal.AllocHGlobal(descriptor.Length);
         try
         {
@@ -204,6 +256,34 @@ public sealed class WorkerIpcServer : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Reads one framed request and produces a controlled response. Malformed
+    /// or empty requests never propagate as service failures.
+    /// </summary>
+    public async Task<IpcResponse> ReadAndHandleAsync(Stream stream, CancellationToken ct)
+    {
+        try
+        {
+            var payload = await IpcFraming.ReadMessageAsync(stream, ct);
+            var request = JsonSerializer.Deserialize<IpcRequest>(payload, Json);
+            return request is null
+                ? IpcResponse.Fail("The request was empty.")
+                : await HandleAsync(request, ct);
+        }
+        catch (JsonException)
+        {
+            return IpcResponse.Fail("Invalid JSON request.");
+        }
+        catch (InvalidDataException exception)
+        {
+            return IpcResponse.Fail(exception.Message);
+        }
+        catch (EndOfStreamException exception)
+        {
+            return IpcResponse.Fail(exception.Message);
+        }
+    }
+
     private async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken ct)
     {
         switch (request.Command)
@@ -214,31 +294,55 @@ public sealed class WorkerIpcServer : BackgroundService
             case IpcCommands.Login:
             {
                 var payload = Deserialize<LoginPayload>(request);
-                if (payload is null || string.IsNullOrWhiteSpace(payload.Email) || string.IsNullOrWhiteSpace(payload.Password))
+                if (payload is null || string.IsNullOrWhiteSpace(payload.Token))
                 {
-                    return IpcResponse.Fail("Email and password are required.");
+                    return IpcResponse.Fail("A device token is required.");
                 }
 
-                using var scope = _scopeFactory.CreateScope();
-                var api = scope.ServiceProvider.GetRequiredService<FolderSyncApiClient>();
-                var login = await api.LoginAsync(payload.Email, payload.Password, ct);
-                _database.SetSetting("access_token", CredentialStore.Protect(login.Token));
-
-                var deviceUuid = payload.DeviceUuid;
-                if (string.IsNullOrWhiteSpace(deviceUuid))
-                {
-                    api.SetToken(login.Token);
-                    var devices = await api.GetDevicesAsync(ct);
-                    deviceUuid = devices.FirstOrDefault()?.Uuid;
-                }
-
-                if (string.IsNullOrWhiteSpace(deviceUuid))
+                if (string.IsNullOrWhiteSpace(payload.DeviceUuid))
                 {
                     return IpcResponse.Fail("No registered device was found for this account.");
                 }
 
-                _database.SetSetting("device_uuid", deviceUuid);
-                return IpcResponse.Ok(JsonSerializer.SerializeToElement(new { authenticated = true }, Json));
+                _database.SetSetting("access_token", CredentialStore.Protect(payload.Token));
+                _database.SetSetting("device_uuid", payload.DeviceUuid);
+                if (!string.IsNullOrWhiteSpace(payload.UserName))
+                {
+                    _database.SetSetting("user_name", payload.UserName);
+                }
+
+                return IpcResponse.Ok(JsonSerializer.SerializeToElement(
+                    new { authenticated = true, device_uuid = payload.DeviceUuid }, Json));
+            }
+
+            case IpcCommands.Logout:
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var api = scope.ServiceProvider.GetRequiredService<FolderSyncApiClient>();
+                var stored = _database.GetSetting("access_token");
+                if (!string.IsNullOrWhiteSpace(stored))
+                {
+                    try
+                    {
+                        api.SetToken(CredentialStore.Unprotect(stored));
+                        await api.LogoutAsync(ct);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogWarning(exception, "API logout failed; clearing local credentials");
+                    }
+                    finally
+                    {
+                        api.ClearToken();
+                    }
+                }
+
+                foreach (var key in new[] { "access_token", "device_uuid", "user_name" })
+                {
+                    _database.SetSetting(key, string.Empty);
+                }
+
+                return IpcResponse.Ok();
             }
 
             case IpcCommands.AddFolder:
@@ -259,9 +363,43 @@ public sealed class WorkerIpcServer : BackgroundService
                     return IpcResponse.Fail(exception.Message);
                 }
 
+                if (_database.FindConfig(validated, payload.Mode) is not null)
+                {
+                    return IpcResponse.Fail("This folder is already configured.");
+                }
+
                 var id = _database.UpsertConfig(new FolderConfig(
                     0, validated, payload.Mode, true, payload.Include, payload.Exclude, payload.Extensions, null));
                 return IpcResponse.Ok(JsonSerializer.SerializeToElement(new { id }, Json));
+            }
+
+            case IpcCommands.ListFolders:
+                return IpcResponse.Ok(JsonSerializer.SerializeToElement(_database.GetConfigs(), Json));
+
+            case IpcCommands.SetFolderEnabled:
+            {
+                var payload = Deserialize<FolderIdPayload>(request);
+                if (payload is null || payload.Id <= 0 || payload.Enabled is null)
+                {
+                    return IpcResponse.Fail("A folder id and enabled value are required.");
+                }
+
+                return _database.SetConfigEnabled(payload.Id, payload.Enabled.Value)
+                    ? IpcResponse.Ok()
+                    : IpcResponse.Fail("The folder configuration was not found.");
+            }
+
+            case IpcCommands.RemoveFolder:
+            {
+                var payload = Deserialize<FolderIdPayload>(request);
+                if (payload is null || payload.Id <= 0)
+                {
+                    return IpcResponse.Fail("A folder id is required.");
+                }
+
+                return _database.DeleteConfig(payload.Id)
+                    ? IpcResponse.Ok()
+                    : IpcResponse.Fail("The folder configuration was not found.");
             }
 
             case IpcCommands.CancelJob:
@@ -282,7 +420,7 @@ public sealed class WorkerIpcServer : BackgroundService
                 var data = new
                 {
                     active_jobs = jobs.Count,
-                    authenticated = _database.GetSetting("access_token") is not null,
+                    authenticated = !string.IsNullOrWhiteSpace(_database.GetSetting("access_token")),
                     last_error = jobs.FirstOrDefault(j => j.LastError is not null)?.LastError,
                 };
                 return IpcResponse.Ok(JsonSerializer.SerializeToElement(data, Json));

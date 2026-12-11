@@ -52,7 +52,10 @@ public sealed class AppState
         UserName = null;
         DeviceUuid = null;
         SelectedCompany = null;
-        _database.SetSetting("access_token", string.Empty);
+        foreach (var key in new[] { "access_token", "device_uuid", "user_name" })
+        {
+            _database.SetSetting(key, string.Empty);
+        }
     }
 
     private string? ReadToken()

@@ -36,15 +36,56 @@ public sealed class FolderSyncApiClient
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    public async Task<LoginResponse> LoginAsync(string email, string password, CancellationToken ct)
+    /// <summary>
+    /// Desktop clients must use the token endpoint. The session-based
+    /// /auth/login route does not return a token for non-session clients.
+    /// </summary>
+    public async Task<LoginResponse> LoginAsync(
+        string email,
+        string password,
+        string deviceName,
+        CancellationToken ct)
     {
-        var response = await PostAsync($"{_apiPrefix}/auth/login", new
+        var response = await PostAsync($"{_apiPrefix}/auth/token", new
         {
             email,
             password,
-            device_name = "FolderSync Windows Service",
+            device_name = deviceName,
         }, ct);
         return await ReadAsync<LoginResponse>(response, ct);
+    }
+
+    /// <summary>
+    /// Exchanges the short-lived device:register token for a device token.
+    /// The bootstrap token must already be set with <see cref="SetToken"/>.
+    /// </summary>
+    public async Task<DeviceRegistrationResponse> RegisterDeviceAsync(
+        string deviceName,
+        string machineFingerprintHash,
+        string osVersion,
+        string clientVersion,
+        string? tenantUuid,
+        CancellationToken ct)
+    {
+        var response = await PostAsync($"{_apiPrefix}/devices/register", new
+        {
+            device_name = deviceName,
+            machine_fingerprint_hash = machineFingerprintHash,
+            os_version = osVersion,
+            client_version = clientVersion,
+            tenant_uuid = tenantUuid,
+        }, ct);
+        return await ReadAsync<DeviceRegistrationResponse>(response, ct);
+    }
+
+    public async Task LogoutAsync(CancellationToken ct)
+    {
+        await PostAsync($"{_apiPrefix}/auth/logout", new { }, ct);
+    }
+
+    public void ClearToken()
+    {
+        _http.DefaultRequestHeaders.Authorization = null;
     }
 
     public async Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken ct)
@@ -100,12 +141,18 @@ public sealed class FolderSyncApiClient
 
     public async Task<IReadOnlyList<string>> CheckMissingChunksAsync(string jobUuid, IEnumerable<string> hashes, CancellationToken ct)
     {
-        var response = await PostAsync(
-            $"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/chunks/check",
-            new { sha256 = hashes.ToList() },
-            ct);
-        var payload = await ReadAsync<ChunkCheckResponse>(response, ct);
-        return payload.Missing ?? [];
+        var missing = new List<string>();
+        foreach (var batch in hashes.Distinct().Chunk(500))
+        {
+            var response = await PostAsync(
+                $"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/chunks/check",
+                new { sha256 = batch },
+                ct);
+            var payload = await ReadAsync<ChunkCheckResponse>(response, ct);
+            missing.AddRange(payload.Missing ?? []);
+        }
+
+        return missing;
     }
 
     public async Task UploadChunkAsync(
@@ -136,6 +183,22 @@ public sealed class FolderSyncApiClient
         request.Headers.TryAddWithoutValidation("X-File-Path", relativePath);
         request.Headers.TryAddWithoutValidation("X-File-Modified-At", modifiedAt.ToString("O"));
         request.Content = new ByteArrayContent(content);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        await SendAsync(request, ct);
+    }
+
+    public async Task UploadFileAsync(
+        string jobUuid,
+        string relativePath,
+        Stream content,
+        DateTimeOffset modifiedAt,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/files");
+        request.Headers.TryAddWithoutValidation("X-File-Path", relativePath);
+        request.Headers.TryAddWithoutValidation("X-File-Modified-At", modifiedAt.ToString("O"));
+        request.Content = new StreamContent(content);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         await SendAsync(request, ct);
     }

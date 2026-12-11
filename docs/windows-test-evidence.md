@@ -205,6 +205,38 @@ Service-identity IPC ACL inspection (no service installed, so not an SCM verific
 - `BuildPipeSecurity()` grants the current process identity `ReadWrite`, `S-1-5-18` `FullControl` and `S-1-5-32-544` `FullControl`; the automated test asserts no `S-1-1-0`, `S-1-5-11`, `S-1-5-7` or `S-1-5-32-545` ACEs and no Deny rules.
 - The intended interactive WPF account on this machine is `laptop-1qc9kivo\keshav` (`S-1-5-21-3087710080-2335033328-664479406-1001`). If the service runs as LocalSystem, that account is not in the DACL and would be denied. This cannot be confirmed or fixed until the service account is chosen during P2-03; no ACL was weakened and no broad groups were added. This remains an open access decision, not a verified pass.
 
+## IPC framing verification (Phase 1, 2026-12-12)
+
+Root cause: both client and server used unbounded `JsonSerializer.SerializeAsync`/`DeserializeAsync` on a byte-mode pipe. `DeserializeAsync` waits for EOF, so the worker never Parsed a complete request and the client waited for a response that never came (`Pipe is broken`, `The input does not contain any JSON tokens`).
+
+Fix: `FolderSync.Core.Ipc.IpcFraming` adds a 4-byte big-endian length prefix, a 1 MiB maximum message size, exact reads, and bounded connect/request timeouts (`IpcTimeouts`: 5 s connect, 10 s request, 2 s error response). `IpcClient.SendAsync` and `WorkerIpcServer.ExecuteAsync` use the same framing. `WorkerIpcServer.ReadAndHandleAsync` returns controlled errors for malformed JSON, empty/null requests, invalid length prefixes and disconnected clients. The existing pipe DACL was not changed.
+
+```text
+dotnet build FolderSync.slnx -c Release --no-restore   exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build       exit 0  (Passed 39, Failed 0, Total 39)
+  13 new tests: IpcFramingTest (6 cases), WorkerIpcServerProtocolTest (6 cases),
+  IpcClientTest (1 sequential-request loopback test)
+dotnet publish src\FolderSync.Worker\FolderSync.Worker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o C:\FolderSync\publish\worker
+  exit 0; SHA-256 4E9DFE1AE35966B28C467509BB7B4D750F2011E5FF217A6C8D228412BF8EF4F0
+```
+
+Real Windows client-to-worker test (published worker, isolated test config via env overrides only):
+
+```text
+worker pipe = foldersync-ipc-test; API = http://localhost:8001 (test only)
+ping#1: success=True data={"status":"running"} elapsed_ms=142
+ping#2: success=True data={"status":"running"} elapsed_ms=1
+ping#3: success=True data={"status":"running"} elapsed_ms=7
+invalid_json: success=False error=Invalid JSON request.
+empty_request: success=False error=The request was empty.
+after_disconnect: success=True
+worker_still_alive=True
+CLIENT_EXITCODE=0
+Evidence: ipc-e2e2.log, ipc-client2.log, ipc-worker2-stdout.log
+```
+
+Installed SCM service test: could not be performed in this shell. `Stop-Service FolderSyncWorker` failed with `Cannot open FolderSyncWorker service on computer '.'` (shell is not elevated), so the running service still uses the pre-framing binary at `C:\FolderSync\ServiceTest\FolderSync.Worker.exe`. A client against `foldersync-service-test` timed out as expected for that old binary. Updating the SCM service binary requires an elevated session; IPC is verified against the published worker process but **not yet against the SCM-hosted service**.
+
 ## Test results
 
 ### P2-01 — Publish WPF application — PASS

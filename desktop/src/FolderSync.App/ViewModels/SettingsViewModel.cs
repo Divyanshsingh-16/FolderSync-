@@ -44,9 +44,26 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void SignOut()
+    private async Task SignOutAsync()
     {
-        _state.SignOut();
-        _navigation.NavigateTo<Views.LoginPage>();
+        Begin();
+        try
+        {
+            var response = await _ipc.SendAsync(new IpcRequest(IpcCommands.Logout, null), CancellationToken.None);
+            if (!response.Success)
+            {
+                ErrorMessage = response.Error ?? "The background service could not sign out.";
+            }
+        }
+        catch (Exception exception)
+        {
+            Fail(exception);
+        }
+        finally
+        {
+            _state.SignOut();
+            IsBusy = false;
+            _navigation.NavigateTo<Views.LoginPage>();
+        }
     }
 }

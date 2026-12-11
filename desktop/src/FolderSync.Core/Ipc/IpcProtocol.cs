@@ -9,8 +9,12 @@ public static class IpcCommands
     public const string Ping = "ping";
     public const string Login = "login";
     public const string AddFolder = "add_folder";
+    public const string ListFolders = "list_folders";
+    public const string SetFolderEnabled = "set_folder_enabled";
+    public const string RemoveFolder = "remove_folder";
     public const string GetStatus = "get_status";
     public const string CancelJob = "cancel_job";
+    public const string Logout = "logout";
 }
 
 public sealed record IpcRequest(
@@ -43,13 +47,21 @@ public sealed class IpcClient
 
     public async Task<IpcResponse> SendAsync(IpcRequest request, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         await using var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await client.ConnectAsync(ct);
+        using var connectTimeout = new CancellationTokenSource(IpcTimeouts.Connect);
+        using var connectLinked = CancellationTokenSource.CreateLinkedTokenSource(ct, connectTimeout.Token);
+        await client.ConnectAsync(connectLinked.Token);
 
-        await JsonSerializer.SerializeAsync(client, request, Json, ct);
-        await client.FlushAsync(ct);
+        using var requestTimeout = new CancellationTokenSource(IpcTimeouts.Request);
+        using var requestLinked = CancellationTokenSource.CreateLinkedTokenSource(ct, requestTimeout.Token);
 
-        return await JsonSerializer.DeserializeAsync<IpcResponse>(client, Json, ct)
+        var payload = JsonSerializer.SerializeToUtf8Bytes(request, Json);
+        await IpcFraming.WriteMessageAsync(client, payload, requestLinked.Token);
+
+        var responsePayload = await IpcFraming.ReadMessageAsync(client, requestLinked.Token);
+        return JsonSerializer.Deserialize<IpcResponse>(responsePayload, Json)
             ?? IpcResponse.Fail("The worker returned an empty response.");
     }
 }

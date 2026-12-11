@@ -48,6 +48,22 @@ public class LocalDatabaseTest
         Assert.False(configs[0].Enabled);
     }
 
+    [Fact]
+    public void GetActiveJobs_IncludesFailedJobsDueForRetryOnlyBelowAttemptLimit()
+    {
+        using var database = CreateDatabase();
+        database.UpsertJob(new LocalJob(
+            0, "failed-retry", null, 0, @"C:\data", "folder", "failed", DateTimeOffset.UtcNow.AddMinutes(-1), "error", 1));
+        database.UpsertJob(new LocalJob(
+            0, "failed-exhausted", null, 0, @"C:\data", "folder", "failed", DateTimeOffset.UtcNow.AddMinutes(-1), "error", 5));
+
+        var active = database.GetActiveJobs();
+
+        Assert.Contains(active, job => job.JobUuid == "failed-retry");
+        Assert.DoesNotContain(active, job => job.JobUuid == "failed-exhausted");
+        Assert.Equal("failed", database.GetJobStatus("failed-retry"));
+    }
+
     private static LocalDatabase CreateDatabase()
     {
         var path = Path.Combine(Path.GetTempPath(), $"foldersync-{Guid.NewGuid():N}.db");
