@@ -156,6 +156,55 @@ Verification: compile-time/automated inspection only. Actual SCM Name/DisplayNam
       be verified until service installation is performed (P2-03 remains NOT RUN).
 ```
 
+## Configuration loading verification (pre-P2-03, 2026-12-11)
+
+No service was installed and no production API was used.
+
+```text
+dotnet build FolderSync.slnx -c Release --no-restore   exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build       exit 0  (Passed 25, Failed 0, Total 25)
+  3 new tests:
+  - CreateBuilder_LoadsExecutableDirectoryFilesAndAppliesEnvironmentOverrides
+  - BuildSerilogConfiguration_UsesBasePathAndEnvironmentOverrides
+  - SerilogLogPath_ResolvesToProgramDataFolderSyncLogs
+  Each test changes Directory.GetCurrentDirectory() to a different temp directory and
+  verifies configuration still resolves from the supplied executable/content-root path.
+```
+
+Implementation evidence:
+- Serilog now reads `WorkerConfiguration.BuildSerilogConfiguration(AppContext.BaseDirectory)`; environment variables remain the last provider.
+- Host now uses `WorkerConfiguration.CreateBuilder(args, AppContext.BaseDirectory)` (`HostApplicationBuilderSettings.ContentRootPath`), preserving default env-var and command-line providers.
+
+```text
+dotnet publish src\FolderSync.Worker\FolderSync.Worker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o C:\FolderSync\publish\worker
+  exit 0
+  C:\FolderSync\publish\worker\FolderSync.Worker.exe (79,352,881 bytes)
+  SHA-256 28BAF8DF905FAEA56EFFC822D851110630F93DC86EDD4777AAA95C81D70789E5
+
+Startup from a different working directory:
+  exe   = C:\FolderSync\publish\worker\FolderSync.Worker.exe
+  cwd   = C:\FolderSync\evidence\different-cwd
+  env   : DOTNET_ENVIRONMENT=Production
+          FolderSync__ApiBaseUrl=http://localhost:8001 (test-only; no production API)
+          FolderSync__DatabasePath=C:\FolderSync\evidence\config-run\worker-config-test.db
+          FolderSync__PipeName=foldersync-config-test
+          FolderSync__PollIntervalSeconds=5
+          FolderSync__ReconcileIntervalMinutes=1
+  result: process stayed alive; worker DB created at the overridden path;
+          stdout: "FolderSync IPC server listening on foldersync-config-test"
+                  "Recovered 0 interrupted job(s)"
+          no api.foldersync.cloud access in stdout
+  Serilog file created: C:\ProgramData\FolderSync\logs\worker-20261211.log
+          contents match the stdout lines
+Evidence: worker-cwd-test.log, worker-cwd-stdout.log, worker-cwd-stderr.log,
+          publish-worker-config-fix.log, publish-worker-config-fix-hash.txt
+```
+
+Service-identity IPC ACL inspection (no service installed, so not an SCM verification):
+- `AddWindowsService` registers SCM name `FolderSyncWorker`. A service created with `New-Service` without `-Credential` normally runs as LocalSystem (`S-1-5-18`).
+- `BuildPipeSecurity()` grants the current process identity `ReadWrite`, `S-1-5-18` `FullControl` and `S-1-5-32-544` `FullControl`; the automated test asserts no `S-1-1-0`, `S-1-5-11`, `S-1-5-7` or `S-1-5-32-545` ACEs and no Deny rules.
+- The intended interactive WPF account on this machine is `laptop-1qc9kivo\keshav` (`S-1-5-21-3087710080-2335033328-664479406-1001`). If the service runs as LocalSystem, that account is not in the DACL and would be denied. This cannot be confirmed or fixed until the service account is chosen during P2-03; no ACL was weakened and no broad groups were added. This remains an open access decision, not a verified pass.
+
 ## Test results
 
 ### P2-01 — Publish WPF application — PASS
@@ -180,7 +229,7 @@ Defect ID: P2-D02 — verified fixed (BooleanToVisibilityConverter registered in
 Command: dotnet publish src\FolderSync.Worker\FolderSync.Worker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o C:\FolderSync\publish\worker
 Exit code: 0
 Artifact path: C:\FolderSync\publish\worker\FolderSync.Worker.exe (79,352,881 bytes)
-SHA-256: A83ACD5A073E4307111B48CF11494BC53E89472CBFAF8B5B82017FD4D6A41804
+SHA-256: 28BAF8DF905FAEA56EFFC822D851110630F93DC86EDD4777AAA95C81D70789E5
 Required config present in publish output: appsettings.json, appsettings.Development.json
 Runtime check of this exact single-file EXE: PASS — SQLite initialized, DB created,
   IPC server listening, no DllNotFoundException or UnauthorizedAccessException
@@ -452,6 +501,8 @@ Automated test:
 | `C:\FolderSync\evidence\publish-app-fixed.log`, `publish-worker-fixed.log`, `publish-fixed-inventory.txt`, `publish-fixed-hashes.txt` | P2-01/P2-02 after fixes | OpenCode agent | 2026-12-11 |
 | `C:\FolderSync\evidence\wpf-pages-verify3.log`, `wpf-window.png`, `wpf-window-capture2.log`, `wpf-fixed5-stderr.log` | P2-D02 verification | OpenCode agent | 2026-12-11 |
 | `C:\FolderSync\evidence\worker-fixed.log`, `worker-fixed-stdout.log`, `worker-pipe-acl.log` | P2-D03/P2-D04 verification | OpenCode agent | 2026-12-11 |
+| `C:\FolderSync\evidence\build-config-fix.log`, `test-config-fix.log`, `testresults\core-config-fix.trx` | Configuration loading tests | OpenCode agent | 2026-12-11 |
+| `C:\FolderSync\evidence\publish-worker-config-fix.log`, `publish-worker-config-fix-hash.txt`, `worker-cwd-test.log`, `worker-cwd-stdout.log`, `C:\ProgramData\FolderSync\logs\worker-20261211.log` | Configuration/runtime verification | OpenCode agent | 2026-12-11 |
 
 ## Sign-off
 

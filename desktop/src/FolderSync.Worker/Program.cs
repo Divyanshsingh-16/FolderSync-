@@ -8,17 +8,12 @@ using Microsoft.Extensions.Options;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(new ConfigurationBuilder()
-        .SetBasePath(Directory.GetCurrentDirectory())
-        .AddJsonFile("appsettings.json", optional: false)
-        .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production"}.json", optional: true)
-        .AddEnvironmentVariables()
-        .Build())
+    .ReadFrom.Configuration(WorkerConfiguration.BuildSerilogConfiguration(AppContext.BaseDirectory))
     .CreateLogger();
 
 try
 {
-    var builder = Host.CreateApplicationBuilder(args);
+    var builder = WorkerConfiguration.CreateBuilder(args, AppContext.BaseDirectory);
 
     builder.Services.AddWindowsService(options => options.ServiceName = WorkerOptions.WindowsServiceName);
 
