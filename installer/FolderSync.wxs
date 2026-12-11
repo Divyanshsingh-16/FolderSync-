@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FolderSync" Manufacturer="FolderSync" Version="1.0.0"
            UpgradeCode="6F9C3B4E-2A17-4F63-9C11-8D2E4B7A5F10"
-           Compressed="yes" InstallScope="perMachine">
+           Compressed="yes" Scope="perMachine">
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of FolderSync is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -15,19 +15,17 @@
       <ComponentRef Id="LogDirectory" />
     </Feature>
 
-    <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLLOCATION" Name="FolderSync" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLLOCATION" Name="FolderSync" />
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="FOLDERSYNC_DATA" Name="FolderSync">
+        <Directory Id="FOLDERSYNC_LOGS" Name="logs" />
       </Directory>
-      <Directory Id="CommonAppDataFolder">
-        <Directory Id="FOLDERSYNC_DATA" Name="FolderSync">
-          <Directory Id="FOLDERSYNC_LOGS" Name="logs" />
-        </Directory>
-      </Directory>
-      <Directory Id="ProgramMenuFolder">
-        <Directory Id="ApplicationProgramsFolder" Name="FolderSync" />
-      </Directory>
-    </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="FolderSync" />
+    </StandardDirectory>
 
     <ComponentGroup Id="DesktopFiles" Directory="INSTALLLOCATION">
       <Component Id="AppExe" Guid="A1000000-0000-4000-8000-000000000001">

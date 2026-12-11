@@ -237,6 +237,46 @@ Evidence: ipc-e2e2.log, ipc-client2.log, ipc-worker2-stdout.log
 
 Installed SCM service test: could not be performed in this shell. `Stop-Service FolderSyncWorker` failed with `Cannot open FolderSyncWorker service on computer '.'` (shell is not elevated), so the running service still uses the pre-framing binary at `C:\FolderSync\ServiceTest\FolderSync.Worker.exe`. A client against `foldersync-service-test` timed out as expected for that old binary. Updating the SCM service binary requires an elevated session; IPC is verified against the published worker process but **not yet against the SCM-hosted service**.
 
+## Implementation verification (Phases 2–8, 2026-12-12)
+
+```text
+dotnet build FolderSync.slnx -c Release --no-restore   exit 0  (0 Warning(s), 0 Error(s))
+dotnet test FolderSync.slnx -c Release --no-build       exit 0  (Passed 51, Failed 0, Skipped 0)
+```
+
+Authentication: worker/desktop now use `/api/v1/auth/token` and `/api/v1/devices/register`;
+mock-handler tests assert endpoint paths, bootstrap bearer, device token, logout and token clearing.
+No live API was available, so no real login was executed. Passwords are no longer sent over IPC;
+logout clears both the API token and local DB settings via a new IPC command.
+
+Folder management: duplicate rejection, list, enable/disable and remove were added to SQLite,
+the IPC server and the WPF page. Automated test `WorkerIpcServerFolderTest` exercises the full
+IPC → SQLite path. Folder config is stored locally only; server `/folders` endpoints are unused.
+
+Synchronisation fixes: failed jobs are retried below the attempt limit, cancellation is checked
+per file, uploads are streamed, chunk checks are batched at 500, and files are always uploaded so
+the server-side manifest entry survives deduplication. Covered by `LocalDatabaseTest` and
+mock API tests; no cloud synchronisation was executed.
+
+Installer:
+```text
+wix.exe build -acceptEula wix7 -d PublishApp=... -d PublishWorker=... installer\FolderSync.wxs -out C:\FolderSync\publish\FolderSync-Setup.msi
+  exit 0; size 81,674,240; SHA-256 7B0597E2813FA994B11C9867AAF853BD1847E3937148E929D25814320339DE75
+msiexec /i FolderSync-Setup.msi /qn   exit 1603, MSI Error 1925: insufficient privileges
+```
+Installation, launch, upgrade and uninstall are therefore NOT VERIFIED.
+
+Published artifacts after the final code changes:
+```text
+C:\FolderSync\publish\app\FolderSync.App.exe
+  SHA-256 233723A1251A370E3F97B2DE641F1A54D4AA47F2FF6C7BF1529CE1A6F6BB9447
+C:\FolderSync\publish\worker\FolderSync.Worker.exe
+  SHA-256 C08B749CAE7FD10437B5A7DA55B6DF8F6D1F9BB88202F97792A1F89F295E8701
+```
+
+Detailed results and limitations: `docs/TEST_REPORT.md`, `docs/KNOWN_LIMITATIONS.md`,
+`docs/FINAL_IMPLEMENTATION_REPORT.md`, `docs/WINDOWS_INSTALLATION_GUIDE.md`.
+
 ## Test results
 
 ### P2-01 — Publish WPF application — PASS
