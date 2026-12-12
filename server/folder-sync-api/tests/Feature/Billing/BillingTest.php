@@ -32,7 +32,11 @@ class BillingTest extends TestCase
         config()->set('foldersync.billing.providers.stripe.secret', 'sk_test_secret');
         config()->set('foldersync.billing.providers.stripe.webhook_secret', 'stripe_secret');
 
-        Http::fake(fn () => Http::response(['id' => 'checkout_'.Str::lower(Str::random(12))], 200));
+        Http::fake(fn () => Http::response([
+            'id' => 'checkout_'.Str::lower(Str::random(12)),
+            'url' => 'https://checkout.stripe.test/c/test',
+            'short_url' => 'https://rzp.test/link/test',
+        ], 200));
     }
 
     public function test_checkout_creates_pending_payment_with_invoice_number(): void
@@ -48,6 +52,34 @@ class BillingTest extends TestCase
         $this->assertSame('pending', $payment->status->value);
         $this->assertStringStartsWith('FS-', $payment->invoice_number);
         $this->assertSame('starter', $payment->plan->code);
+    }
+
+    public function test_checkout_returns_a_hosted_payment_url(): void
+    {
+        [$user] = $this->createCustomer();
+        $this->actingAs($user);
+
+        $stripe = $this->checkout('starter', 'stripe', 'new');
+        $razorpay = $this->checkout('starter', 'razorpay', 'new');
+
+        $this->assertSame('https://checkout.stripe.test/c/test', $stripe['checkout_url']);
+        $this->assertSame('https://rzp.test/link/test', $razorpay['checkout_url']);
+    }
+
+    public function test_checkout_is_rejected_when_provider_is_not_configured(): void
+    {
+        config()->set('foldersync.billing.providers.razorpay.key_id', '');
+        config()->set('foldersync.billing.providers.razorpay.key_secret', '');
+        [$user] = $this->createCustomer();
+        $this->actingAs($user);
+
+        $this->postJson('/api/v1/billing/checkout', [
+            'plan_code' => 'starter',
+            'provider' => 'razorpay',
+            'intent' => 'new',
+        ])->assertStatus(422)->assertJsonPath('code', 'provider_not_configured');
+
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_razorpay_success_webhook_activates_subscription_and_records_invoice(): void

@@ -14,6 +14,7 @@ final readonly class Checkout
         public int $amount,
         public string $currency,
         public string $publicKey,
+        public ?string $checkoutUrl = null,
         public ?Carbon $expiresAt = null,
     ) {}
 
@@ -29,6 +30,7 @@ final readonly class Checkout
             'amount' => $this->amount,
             'currency' => $this->currency,
             'public_key' => $this->publicKey,
+            'checkout_url' => $this->checkoutUrl,
             'expires_at' => $this->expiresAt?->toIso8601String(),
         ];
     }

@@ -23,6 +23,11 @@ final class RazorpayGateway implements PaymentGateway
     {
         $keyId = (string) config('foldersync.billing.providers.razorpay.key_id');
         $keySecret = (string) config('foldersync.billing.providers.razorpay.key_secret');
+
+        if ($keyId === '' || $keySecret === '') {
+            throw new BillingException('Razorpay is not configured.', 'provider_not_configured', 422);
+        }
+
         $amount = (int) round((float) $plan->price * 100);
 
         $response = Http::withBasicAuth($keyId, $keySecret)
@@ -44,6 +49,22 @@ final class RazorpayGateway implements PaymentGateway
         }
 
         $orderId = (string) $response->json('id', '');
+        $frontend = rtrim((string) config('app.frontend_url'), '/');
+        $link = Http::withBasicAuth($keyId, $keySecret)
+            ->timeout(15)
+            ->post('https://api.razorpay.com/v1/payment_links', [
+                'amount' => $amount,
+                'currency' => strtoupper($plan->currency),
+                'reference_id' => $paymentUuid,
+                'description' => sprintf('%s plan', $plan->name),
+                'callback_url' => $frontend.'/billing?status=success',
+                'callback_method' => 'get',
+                'notify' => true,
+            ]);
+
+        if ($link->failed()) {
+            throw new BillingException('Razorpay rejected the payment link request.', 'payment_gateway_error', 502);
+        }
 
         return new Checkout(
             $this->provider(),
@@ -52,6 +73,7 @@ final class RazorpayGateway implements PaymentGateway
             $amount,
             strtoupper($plan->currency),
             $keyId,
+            (string) $link->json('short_url', ''),
         );
     }
 

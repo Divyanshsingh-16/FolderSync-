@@ -56,6 +56,7 @@ final class StripeGateway implements PaymentGateway
             $amount,
             strtoupper($plan->currency),
             $key,
+            (string) $response->json('url', ''),
         );
     }
 

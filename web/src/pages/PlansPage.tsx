@@ -56,6 +56,13 @@ export function PlansPage() {
             Provider: {checkout.provider} · Reference: {checkout.checkout_id} · Key: {checkout.public_key || 'not configured'}
           </p>
           <p className="mt-2 text-sm">Amount: {(checkout.amount / 100).toFixed(2)} {checkout.currency}</p>
+          {checkout.checkout_url ? (
+            <a href={checkout.checkout_url} className="mt-3 inline-block text-sm text-brand underline">
+              Continue to secure payment
+            </a>
+          ) : (
+            <p className="mt-3 text-sm text-amber-700">Payment provider is not configured; no checkout URL is available.</p>
+          )}
         </Card>
       ) : null}
       {error ? <div className="mb-6"><ErrorState message={error} /></div> : null}
