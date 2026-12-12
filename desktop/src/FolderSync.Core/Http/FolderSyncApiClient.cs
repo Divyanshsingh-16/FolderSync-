@@ -80,7 +80,7 @@ public sealed class FolderSyncApiClient
 
     public async Task LogoutAsync(CancellationToken ct)
     {
-        await PostAsync($"{_apiPrefix}/auth/logout", new { }, ct);
+        await PostNoContentAsync($"{_apiPrefix}/auth/logout", new { }, ct);
     }
 
     public void ClearToken()
@@ -184,7 +184,7 @@ public sealed class FolderSyncApiClient
         request.Headers.TryAddWithoutValidation("X-File-Modified-At", modifiedAt.ToString("O"));
         request.Content = new ByteArrayContent(content);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        await SendAsync(request, ct);
+        await SendNoContentAsync(request, ct);
     }
 
     public async Task UploadFileAsync(
@@ -200,17 +200,17 @@ public sealed class FolderSyncApiClient
         request.Headers.TryAddWithoutValidation("X-File-Modified-At", modifiedAt.ToString("O"));
         request.Content = new StreamContent(content);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        await SendAsync(request, ct);
+        await SendNoContentAsync(request, ct);
     }
 
     public async Task CompleteJobAsync(string jobUuid, CancellationToken ct)
     {
-        await PostAsync($"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/complete", new { }, ct);
+        await PostNoContentAsync($"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/complete", new { }, ct);
     }
 
     public async Task HeartbeatAsync(string deviceUuid, CancellationToken ct)
     {
-        await PostAsync($"{_apiPrefix}/devices/{Uri.EscapeDataString(deviceUuid)}/heartbeat", new { }, ct);
+        await PostNoContentAsync($"{_apiPrefix}/devices/{Uri.EscapeDataString(deviceUuid)}/heartbeat", new { }, ct);
     }
 
     public async Task<IReadOnlyList<TallyCompanyDto>> GetCompaniesAsync(CancellationToken ct)
@@ -343,6 +343,20 @@ public sealed class FolderSyncApiClient
         return await SendAsync(request, ct);
     }
 
+    private async Task PostNoContentAsync(string path, object body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(body, Json), Encoding.UTF8, "application/json"),
+        };
+        await SendNoContentAsync(request, ct);
+    }
+
+    private async Task SendNoContentAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        using var response = await SendAsync(request, ct);
+    }
+
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var response = await _http.SendAsync(request, ct);
@@ -367,14 +381,21 @@ public sealed class FolderSyncApiClient
         {
             _logger.LogWarning(exception, "Could not parse API error response for {Path}", request.RequestUri);
         }
+        finally
+        {
+            response.Dispose();
+        }
 
         throw new ApiException(code ?? $"http_{status}", detail ?? $"API request failed with status {status}.", status);
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
     {
-        var body = await response.Content.ReadAsStringAsync(ct);
-        return JsonSerializer.Deserialize<T>(body, Json)
-            ?? throw new ApiException("invalid_response", "The API returned an empty response.", 502);
+        using (response)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            return JsonSerializer.Deserialize<T>(body, Json)
+                ?? throw new ApiException("invalid_response", "The API returned an empty response.", 502);
+        }
     }
 }
