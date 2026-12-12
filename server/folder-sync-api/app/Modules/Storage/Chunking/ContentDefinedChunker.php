@@ -14,7 +14,7 @@ final class ContentDefinedChunker implements Chunker
 {
     private const BLOCK_SIZE = 65536;
 
-    private const MASK64 = 0x7fffffffffffffff;
+    private const MASK64 = 0x7FFFFFFFFFFFFFFF;
 
     /** @var array<int, int>|null */
     private static ?array $gear = null;

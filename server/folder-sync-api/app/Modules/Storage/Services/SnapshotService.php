@@ -20,6 +20,7 @@ use App\Modules\Storage\Models\BackupSnapshot;
 use App\Modules\Storage\Models\SnapshotChunk;
 use App\Modules\Storage\Models\StorageChunk;
 use App\Modules\Storage\Support\ZstdCodec;
+use App\Modules\Tally\Enums\CaptureMethod;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Support\Facades\DB;
 
@@ -302,13 +303,13 @@ final class SnapshotService
             return null;
         }
 
-        $enum = \App\Modules\Tally\Enums\CaptureMethod::tryFrom($method);
+        $enum = CaptureMethod::tryFrom($method);
 
         if ($enum === null) {
             return null;
         }
 
-        if ($job->activity_detected && $enum === \App\Modules\Tally\Enums\CaptureMethod::Vss) {
+        if ($job->activity_detected && $enum === CaptureMethod::Vss) {
             return 'Point-in-time VSS image; activity was detected during capture. Application consistency not proven.';
         }
 

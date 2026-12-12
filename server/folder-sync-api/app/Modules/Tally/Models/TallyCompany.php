@@ -2,7 +2,6 @@
 
 namespace App\Modules\Tally\Models;
 
-use App\Models\User;
 use App\Modules\Devices\Models\Device;
 use App\Modules\Storage\Models\BackupJob;
 use App\Modules\Tally\Enums\CaptureMethod;
