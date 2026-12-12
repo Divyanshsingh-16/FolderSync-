@@ -1,32 +1,40 @@
-# Development Progress — End-to-End Completion
+# Development Progress — Final Closure Pass
 
-## Session 2026-12-13 (second pass) — completed
+## Completed in this pass
 
-- **Admin retention management:** editable `PATCH /api/v1/admin/retention-policies/{policy}` with admin-only authorization, plan-limit validation, audit logging, and an editable admin web page. `RetentionService` now caps effective retention by the plan's `retention_days` and protects snapshots referenced by active/pending restores.
-- **Rename/move detection:** `FolderSyncService` now detects unambiguous content-hash renames between local and remote manifests (`plan.moves`), skips the corresponding deletion and upload, and treats ambiguous hashes safely as delete+add. Tests added for both cases.
-- **Byte-offset resume:** `FolderSyncApiClient.DownloadChunkRangeAsync` issues HTTP Range requests and validates 206/Content-Range; `RestoreRunner` persists offsets and partial bytes in SQLite (`restore_downloads`), resumes after restart, and clears state after success. Tests for range parsing and offset persistence.
-- **Source capture abstractions:** `ISourceCapture`, `PlainFolderSourceCapture`, and a Windows `WindowsVssSourceCapture` using `vssadmin` with guaranteed cleanup; `TallyCompanyDiscovery` with `Tally.ini` parsing and safe non-Windows behavior. Tests added.
-- **Original-location restore:** restore requests derive `source_path` from the Tally company when mode is `original`, require closed attestation, and reject unavailable original paths. Tests added.
-- **Hosted checkout:** Stripe checkout URL exposed; Razorpay payment-link URL created through the gateway abstraction; missing credentials produce `provider_not_configured` without simulated success. Web plans page links to the hosted URL. Tests added.
-- **WPF themes:** light/dark brush palette applied via `ThemeService`, persisted in local SQLite, with a settings toggle.
-- **Frontend component tests:** added LoginPage and FolderConfigsPage rendering/workflow tests (13 web tests total). Folder path column now shows the real path.
-- **Worker-level tests:** added `FolderSyncRunner` and `RestoreRunner` integration tests using a fake HTTP handler (74 macOS-compatible desktop tests total).
+- **Frontend coverage:** added a shared mock harness and workflow tests for Dashboard, Devices, Restores, Sync Conflicts, Admin Retention, Registration validation, and loading/error states (20 web tests total). Discovered and fixed a genuine dashboard defect: a null subscription caused `TypeError` when rendering subscription/storage stats; stats now degrade safely. Sync Conflicts now renders an explicit empty state when no sync folders exist.
+- **Desktop worker/IPC coverage:** added tests for login payload validation, logout credential clearing, `refresh_restores`, malformed resolve-conflict payloads, and Worker start/stop with cancellation (82 macOS-compatible desktop tests total).
+- **Tally discovery:** added registry-based discovery via `reg.exe` with a platform-independent parser (`ParseRegistryOutput`), guarded to fail safe on non-Windows. Tests cover parser output and non-Windows safety.
+- **Lint cleanup:** removed newly introduced React effect warnings by replacing auto-accept/auto-verify effects with explicit user actions; four pre-existing lint warnings remain.
 
-## Still genuinely requiring Windows/external validation
+## Completed earlier (already committed)
 
-1. Windows service install/start/stop/reboot, named-pipe ACL with a second user, DPAPI, long paths.
-2. Real VSS shadow creation and cleanup on Windows with elevation; real Tally datasets and locked-file behavior.
-3. Tally company discovery against actual TallyPrime/ERP9 installations.
-4. Live Razorpay/Stripe checkout, webhook delivery and signature verification with real credentials.
-5. MySQL 8.4/TiDB compatibility (tests use MariaDB 12.3.2).
+Restore workflow with file selection and original paths, scheduled folder backups, sync rename detection, admin retention management, hosted checkout, web account lifecycle and conflict pages, desktop restore/sync/capture/theme support, component and worker tests.
+
+## Remaining implementation gaps
+
+1. Component tests for the remaining secondary web pages (Tally history, schedules, payments, storage, settings, all admin pages except retention).
+2. IPC authorization tests for the Windows-only named-pipe ACL path and DPAPI-backed credential flow.
+3. Worker recovery tests for interrupted downloads with real partial files (range logic is tested at API and offset level).
+4. Registry discovery against real TallyPrime/ERP9 installations.
+5. VSS consistency semantics and cleanup on real Windows with elevation.
+6. Live Razorpay/Stripe checkout and webhook validation with real credentials.
+
+## Windows-only requirements
+
+Windows 10/11 with administrator access, a second standard user for ACL tests, TallyPrime or ERP9 installed with representative company data, and signed service/installer validation. None of this has been validated on macOS.
+
+## External provider requirements
+
+Razorpay (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`), Stripe (`STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`), Supabase S3 credentials, and a MySQL 8.4/TiDB connection. No production credentials were used or exposed.
+
+## Verification after this pass
+
+- Backend: 204 tests / 952 assertions passed; Pint clean.
+- Web: 20 tests passed; TypeScript clean; production build succeeds; lint 0 errors, 4 pre-existing warnings.
+- Desktop: Release build succeeds; 82 macOS-compatible tests passed; 7 Windows-only tests remain excluded on macOS.
+- `git diff --check` clean.
 
 ## Estimated remaining effort
 
-Manual Windows validation: 8–12 h. Live external integration validation: 6–10 h. No remaining macOS-implementable feature work is known.
-
-## Verification after this session
-
-- Backend: 204 tests / 952 assertions passed; Pint clean.
-- Web: 13 tests passed; TypeScript clean; production build succeeds; lint 0 errors, 6 pre-existing warnings.
-- Desktop: build succeeds; 74 macOS-compatible tests passed; 7 Windows-only tests still fail on macOS by design.
-- `git diff --check` clean. No commits, pushes, merges, deployments or infrastructure changes.
+Web secondary-page component tests: 6–10 h. Windows validation: 8–12 h. Live external integration validation: 6–10 h. No known macOS-implementable feature work remains.
