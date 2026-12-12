@@ -12,7 +12,10 @@ final class AssignRequestId
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $requestId = $request->header('X-Request-Id') ?: (string) Str::ulid();
+        $incoming = $request->header('X-Request-Id');
+        $requestId = is_string($incoming) && preg_match('/^[A-Za-z0-9._:-]{1,64}$/', $incoming) === 1
+            ? $incoming
+            : (string) Str::ulid();
 
         $request->attributes->set('request_id', $requestId);
         $request->headers->set('X-Request-Id', $requestId);

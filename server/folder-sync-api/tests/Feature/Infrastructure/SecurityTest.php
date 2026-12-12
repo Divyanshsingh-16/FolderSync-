@@ -8,6 +8,7 @@ use App\Modules\Tenancy\Models\StaffMember;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ApiTestHelpers;
 use Tests\TestCase;
 
@@ -29,6 +30,31 @@ class SecurityTest extends TestCase
 
         $response->assertHeader('X-Request-Id', 'test-request-fixed')
             ->assertJsonPath('request_id', 'test-request-fixed');
+    }
+
+    #[DataProvider('invalidRequestIds')]
+    public function test_generates_a_safe_request_id_for_an_invalid_header(string $invalid): void
+    {
+        $response = $this->withHeader('X-Request-Id', $invalid)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $requestId = $response->headers->get('X-Request-Id');
+        $this->assertNotSame($invalid, $requestId);
+        $this->assertMatchesRegularExpression('/^[0-9A-Z]{26}$/', (string) $requestId);
+        $response->assertJsonPath('request_id', $requestId);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidRequestIds(): array
+    {
+        return [
+            'symbols' => ['bad$id'],
+            'spaces' => ['bad id'],
+            'too long' => [str_repeat('a', 65)],
+        ];
     }
 
     public function test_auth_endpoint_rate_limits_repeated_failures(): void
