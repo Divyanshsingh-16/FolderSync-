@@ -16,6 +16,7 @@ class BackupFileResource extends JsonResource
             'size_bytes' => $this->size_bytes,
             'file_sha256' => $this->file_sha256,
             'chunk_count' => $this->chunk_count,
+            'chunks' => $this->chunks_json,
         ];
     }
 }

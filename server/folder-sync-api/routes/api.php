@@ -114,6 +114,9 @@ Route::prefix('v1')->group(function () {
             Route::get('restores', [TallyRestoreController::class, 'index']);
             Route::post('restores', [TallyRestoreController::class, 'store']);
             Route::get('restores/{restore:uuid}', [TallyRestoreController::class, 'show']);
+            Route::post('restores/{restore:uuid}/begin', [TallyRestoreController::class, 'begin']);
+            Route::post('restores/{restore:uuid}/complete', [TallyRestoreController::class, 'complete']);
+            Route::post('restores/{restore:uuid}/fail', [TallyRestoreController::class, 'fail']);
             Route::post('restores/{restore:uuid}/download-tokens', [TallyRestoreController::class, 'issueDownloadToken']);
             Route::get('restores/{restore:uuid}/download', [TallyRestoreController::class, 'download']);
         });
@@ -136,6 +139,7 @@ Route::prefix('v1')->group(function () {
             Route::get('jobs/failed/{type}', [AdminController::class, 'failedJobs']);
             Route::get('audit-logs', [AdminController::class, 'auditLogs']);
             Route::get('retention-policies', [AdminController::class, 'retentionPolicies']);
+            Route::patch('retention-policies/{policy}', [AdminController::class, 'updateRetentionPolicy']);
             Route::get('payment-statistics', [AdminController::class, 'paymentStatistics']);
         });
 

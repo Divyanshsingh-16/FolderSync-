@@ -14,6 +14,8 @@ class TallyRestoreResource extends JsonResource
             'snapshot_uuid' => $this->whenLoaded('snapshot', fn () => $this->snapshot->uuid),
             'mode' => $this->mode,
             'target_path' => $this->target_path,
+            'source_path' => $this->source_path,
+            'file_ids' => $this->file_ids_json,
             'tally_closed_attested' => $this->tally_closed_attested,
             'original_preserved' => $this->original_preserved,
             'status' => $this->status,

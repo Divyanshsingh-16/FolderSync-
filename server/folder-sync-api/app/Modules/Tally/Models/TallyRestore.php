@@ -26,6 +26,8 @@ class TallyRestore extends Model
         'requested_by',
         'mode',
         'target_path',
+        'source_path',
+        'file_ids_json',
         'tally_closed_attested',
         'original_preserved',
         'status',
@@ -41,6 +43,7 @@ class TallyRestore extends Model
             'status' => RestoreStatus::class,
             'tally_closed_attested' => 'boolean',
             'original_preserved' => 'boolean',
+            'file_ids_json' => 'array',
             'completed_at' => 'datetime',
         ];
     }
