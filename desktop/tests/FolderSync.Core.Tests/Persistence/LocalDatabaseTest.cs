@@ -36,6 +36,20 @@ public class LocalDatabaseTest
     }
 
     [Fact]
+    public void MarkUploaded_StoresWholeFileHashAndActualFileSize()
+    {
+        using var database = CreateDatabase();
+
+        database.MarkUploaded("job-a", "company/ledger.dat", "whole-file-hash", 4096);
+
+        var uploaded = database.GetUploadedFile("job-a", "company/ledger.dat");
+        Assert.NotNull(uploaded);
+        Assert.Equal("whole-file-hash", uploaded.Value.Sha256);
+        Assert.Equal(4096, uploaded.Value.PlainSize);
+        Assert.Equal(["whole-file-hash"], database.GetUploadedHashes("job-a"));
+    }
+
+    [Fact]
     public void Configs_UpsertIsIdempotentByPathAndMode()
     {
         using var database = CreateDatabase();

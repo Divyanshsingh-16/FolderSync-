@@ -213,7 +213,7 @@ public sealed class LocalDatabase : IDisposable
         command.ExecuteNonQuery();
     }
 
-    public void MarkUploaded(string jobUuid, string relativePath, string sha256, int plainSize)
+    public void MarkUploaded(string jobUuid, string relativePath, string sha256, long plainSize)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
@@ -228,6 +228,22 @@ public sealed class LocalDatabase : IDisposable
         command.Parameters.AddWithValue("$sha", sha256);
         command.Parameters.AddWithValue("$size", plainSize);
         command.ExecuteNonQuery();
+    }
+
+    public (string Sha256, long PlainSize)? GetUploadedFile(string jobUuid, string relativePath)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT sha256, plain_size FROM uploads
+            WHERE job_uuid = $job AND relative_path = $path AND uploaded = 1 LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$job", jobUuid);
+        command.Parameters.AddWithValue("$path", relativePath);
+        using var reader = command.ExecuteReader();
+        return reader.Read()
+            ? (reader.GetString(0), reader.GetInt64(1))
+            : null;
     }
 
     public HashSet<string> GetUploadedHashes(string jobUuid)
