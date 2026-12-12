@@ -292,7 +292,10 @@ public sealed class JobRunner
 
     private static bool GlobMatches(string value, string pattern)
     {
+        var relative = Path.IsPathRooted(pattern)
+            ? value
+            : Path.GetFileName(value);
         var escaped = Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".");
-        return Regex.IsMatch(value, $"^{escaped}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return Regex.IsMatch(relative, $"^{escaped}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 }
