@@ -6,7 +6,7 @@ import type { BackupJob, Payment, Restore, Snapshot, Subscription, TallyCompany,
 import { Badge, Card, ErrorState, LoadingState, PageHeader, StatCard, Table } from '../components/ui'
 
 interface DashboardData {
-  subscription: Subscription
+  subscription: Subscription | null
   devices: Device[]
   companies: TallyCompany[]
   jobs: BackupJob[]
@@ -45,7 +45,7 @@ export function DashboardPage() {
   const lastSuccess = jobs.filter((job) => job.status === 'completed').sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const activeJobs = jobs.filter((job) => job.status === 'open' || job.status === 'uploading').length
   const failed = jobs.filter((job) => job.status === 'failed').length + restores.filter((r) => r.status === 'failed').length
-  const usage = subscription.usage
+  const usage = subscription?.usage
 
   return (
     <>
@@ -55,11 +55,11 @@ export function DashboardPage() {
       />
 
       <div className="mb-6 flex flex-wrap gap-4">
-        <StatCard label="Subscription" value={subscription.plan.name} note={subscription.status.replaceAll('_', ' ')} />
-        <StatCard label="Storage used" value={usage ? formatBytes(usage.used_bytes) : '—'} note={`of ${formatBytes(subscription.plan.storage_bytes)}`} />
+        <StatCard label="Subscription" value={subscription?.plan.name ?? 'None'} note={subscription?.status.replaceAll('_', ' ') ?? 'Not subscribed'} />
+        <StatCard label="Storage used" value={usage ? formatBytes(usage.used_bytes) : '—'} note={subscription ? `of ${formatBytes(subscription.plan.storage_bytes)}` : '—'} />
         <StatCard label="Last successful backup" value={lastSuccess ? formatDate(lastSuccess.created_at) : 'None yet'} />
         <StatCard label="Active backups" value={String(activeJobs)} note={`${companies.length} Tally companies`} />
-        <StatCard label="Registered computers" value={String(devices.length)} note={`limit ${subscription.plan.max_devices}`} />
+        <StatCard label="Registered computers" value={String(devices.length)} note={subscription ? `limit ${subscription.plan.max_devices}` : '—'} />
         <StatCard label="Failed operations" value={String(failed)} note={`${payments.length} payments recorded`} />
       </div>
 

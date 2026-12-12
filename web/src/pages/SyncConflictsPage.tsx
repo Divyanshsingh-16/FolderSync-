@@ -80,6 +80,7 @@ export function SyncConflictsPage() {
           </select>
         </label>
         {folder ? <p className="mt-2 text-xs text-muted">{folder.path}</p> : null}
+        {state.data.folders.length === 0 ? <EmptyState message="No sync folders are configured." /> : null}
       </Card>
 
       <Card className="mb-6">
