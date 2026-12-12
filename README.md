@@ -2,7 +2,7 @@
 
 Commercial, multi-tenant cloud backup and recovery for Tally Prime / Tally ERP 9 data and general-purpose Windows folders.
 
-**Status:** Phase 1 implemented — Laravel backend foundation. The Windows client, web app, storage uploads, and restores are not implemented yet.
+**Status:** Backend, web portal and Windows client source are implemented. Runtime verification on Windows, live Supabase/MySQL 8.4 deployments and recovery drills are still outstanding; see `docs/current-project-audit.md`.
 
 ## Repository layout
 
