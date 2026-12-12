@@ -71,7 +71,7 @@ direct access to hidden files and the private storage path.
 
 ```bash
 sudo systemctl enable --now redis-server
-php artisan horizon   # supervise with systemd; Horizon auth is staff-only
+php artisan horizon   # supervise with systemd; Horizon requires admin/support staff role
 * * * * * cd /srv/foldersync/server/folder-sync-api && php artisan schedule:run >> /dev/null 2>&1
 ```
 

@@ -30,7 +30,7 @@ In a second terminal, start the Horizon supervisor:
 php artisan horizon
 ```
 
-The dashboard is at `http://localhost:8000/horizon` and is restricted to users with a `staff_members` row.
+The dashboard is at `http://localhost:8001/horizon` and requires a staff account with the `admin` or `support` role (`StaffRole::canSupport()`). Other staff roles and non-staff users are denied.
 
 On macOS with Homebrew, use the supported PHP version explicitly if the default `php` is newer:
 

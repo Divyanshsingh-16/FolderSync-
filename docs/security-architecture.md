@@ -66,6 +66,7 @@ Rules:
 - Tenant route binding + `ResolveTenant` middleware sets `TenantContext` only after a policy check.
 - `BelongsToTenant` global scope adds a second layer; it is intentionally inactive in console/queue contexts, so jobs must resolve ownership explicitly.
 - Child resources (`member`, `invitation`, `device`, `snapshot`, `restore`, `backup_set`) are checked against the parent tenant ID.
+- Snapshot metadata (`index`, `show`) is visible to any tenant member; file listings, downloads and raw chunks require `restoreData` (non-viewer session or `restore:read` device token).
 - Never accept `tenant_id` from a request body/query/header as authority.
 
 ## 3. Multi-tenant isolation controls
@@ -146,7 +147,7 @@ Implementation rules:
 - Structured JSON logs with `request_id`, `tenant_id`, `device_id`, `run_id`, `restore_id` where available.
 - Health endpoint reports app/DB/Redis/storage readiness without secrets.
 - Alerts: failed jobs, sustained queue backlog, disk usage thresholds, low S3 replica ratio, GC drift, backup failure spike, webhook signature failures, corrupted chunks, token revocation spikes, unusual device registrations.
-- Horizon dashboard for queue inspection; access restricted to staff.
+- Horizon dashboard for queue inspection and failed-job control; access restricted to privileged staff roles (`admin` and `support`). `analyst` and unknown staff roles are denied.
 - Support workflow always starts from `request_id` or `run_id` from the UI.
 
 ## 10. Threat model
