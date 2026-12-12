@@ -7,6 +7,7 @@ using FolderSync.Core.Http;
 using FolderSync.Core.Ipc;
 using FolderSync.Core.Options;
 using FolderSync.Core.Persistence;
+using FolderSync.Core.Paths;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
@@ -20,8 +21,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        var logDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FolderSync", "logs");
+        var logDirectory = LocalStatePaths.LogsDirectory;
         Directory.CreateDirectory(logDirectory);
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
@@ -30,8 +30,7 @@ public partial class App : Application
 
         var apiUrl = Environment.GetEnvironmentVariable("FS_API_BASE_URL") ?? "https://api.foldersync.cloud";
         var pipeName = Environment.GetEnvironmentVariable("FS_WORKER_PIPE") ?? "foldersync-worker";
-        var databasePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FolderSync", "app.db");
+        var databasePath = LocalStatePaths.DatabasePath;
 
         var services = new ServiceCollection();
         services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new WorkerOptions

@@ -1,6 +1,7 @@
 using FolderSync.Core.Http;
 using FolderSync.Core.Options;
 using FolderSync.Core.Persistence;
+using FolderSync.Core.Paths;
 using FolderSync.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -23,7 +24,7 @@ try
     builder.Services.Configure<WorkerOptions>(section);
 
     var databasePath = string.IsNullOrWhiteSpace(workerOptions.DatabasePath)
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "FolderSync", "foldersync.db")
+        ? LocalStatePaths.DatabasePath
         : workerOptions.DatabasePath;
     builder.Services.AddSingleton(new LocalDatabase(databasePath));
 
