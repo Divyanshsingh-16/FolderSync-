@@ -54,7 +54,7 @@ All operational settings are read in `config/*.php` and accessed with `config()`
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `APP_URL`, `FRONTEND_URL` | `http://localhost:8000`, `http://localhost:5173` | API and SPA origins; used for CORS, Sanctum stateful domains, and reset links |
+| `APP_URL`, `FRONTEND_URL` | `http://localhost:8001`, `http://localhost:5173` | API and SPA origins; used for CORS, Sanctum stateful domains, and reset links. `VITE_API_BASE_URL` in `web/.env.local` must match `APP_URL`. |
 | `DB_*` | MySQL on `127.0.0.1:3307` | Database connection |
 | `REDIS_*` | `127.0.0.1:6379` | Queue, cache, sessions, rate limits, Horizon |
 | `QUEUE_CONNECTION` | `redis` | Required by Horizon |

@@ -41,8 +41,15 @@ php artisan storage:link
 Required environment values: `APP_ENV=production`, `APP_DEBUG=false`,
 `APP_URL=https://api.example.com`, `FRONTEND_URL=https://app.example.com`,
 `DB_*`, `REDIS_*`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`,
-`SESSION_DRIVER=redis`, `FS_STORAGE_PATH=/srv/foldersync/private/blobs`,
+`SESSION_DRIVER=redis`, `SESSION_SECURE_COOKIE=true` (HTTPS only),
+`FS_STORAGE_PATH=/srv/foldersync/private/blobs`,
 `FS_S3_DISK=s3`, provider keys (`RAZORPAY_*`, `STRIPE_*`) and webhook secrets.
+
+For Supabase S3-compatible private buckets also set `AWS_ENDPOINT` to the
+project's S3 endpoint (for example `https://<project>.storage.supabase.co/storage/v1/s3`),
+`AWS_BUCKET`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+and `AWS_USE_PATH_STYLE_ENDPOINT=true`. Keep `AWS_URL` empty unless a public object
+URL is required; the bucket must remain private and restores are served through the API.
 
 Never place `FS_STORAGE_PATH` under the Nginx document root.
 
