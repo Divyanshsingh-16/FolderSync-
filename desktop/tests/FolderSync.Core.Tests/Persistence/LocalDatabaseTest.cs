@@ -50,6 +50,21 @@ public class LocalDatabaseTest
     }
 
     [Fact]
+    public void RestoreDownloadOffsets_ArePersistedAndClearable()
+    {
+        using var database = CreateDatabase();
+
+        database.SetDownloadOffset("restore-1", "chunk-a", 12, 40);
+
+        Assert.Equal(12, database.GetDownloadOffset("restore-1", "chunk-a"));
+        Assert.Equal(0, database.GetDownloadOffset("restore-1", "missing"));
+
+        database.ClearDownloadOffsets("restore-1");
+
+        Assert.Equal(0, database.GetDownloadOffset("restore-1", "chunk-a"));
+    }
+
+    [Fact]
     public void Configs_UpsertIsIdempotentByPathAndMode()
     {
         using var database = CreateDatabase();

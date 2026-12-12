@@ -19,6 +19,8 @@ public sealed class Worker : BackgroundService
     private readonly LocalDatabase _database;
     private readonly FolderReconciler _reconciler;
     private readonly JobRunner _runner;
+    private readonly RestoreRunner _restores;
+    private readonly FolderSyncRunner _folderSync;
     private readonly WorkerOptions _options;
     private readonly ILogger<Worker> _logger;
 
@@ -27,6 +29,8 @@ public sealed class Worker : BackgroundService
         LocalDatabase database,
         FolderReconciler reconciler,
         JobRunner runner,
+        RestoreRunner restores,
+        FolderSyncRunner folderSync,
         IOptions<WorkerOptions> options,
         ILogger<Worker> logger)
     {
@@ -34,6 +38,8 @@ public sealed class Worker : BackgroundService
         _database = database;
         _reconciler = reconciler;
         _runner = runner;
+        _restores = restores;
+        _folderSync = folderSync;
         _options = options.Value;
         _logger = logger;
     }
@@ -120,5 +126,8 @@ public sealed class Worker : BackgroundService
             var config = configs.FirstOrDefault(item => item.Id == job.ConfigId);
             await _runner.RunAsync(job, config, api, deviceUuid, ct);
         }
+
+        await _folderSync.RunDueAsync(api, ct);
+        await _restores.RunPendingAsync(api, ct);
     }
 }

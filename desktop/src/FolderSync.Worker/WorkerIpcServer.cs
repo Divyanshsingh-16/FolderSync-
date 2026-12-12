@@ -37,6 +37,8 @@ public sealed class WorkerIpcServer : BackgroundService
     private sealed record FolderPayload(string Path, string Mode, string? Include, string? Exclude, string? Extensions);
     private sealed record CancelPayload(string JobUuid);
     private sealed record FolderIdPayload(long Id, bool? Enabled);
+    private sealed record ConflictPayload(string FolderUuid);
+    private sealed record ResolveConflictPayload(string FolderUuid, string ConflictUuid, string Resolution);
 
     public WorkerIpcServer(
         IServiceScopeFactory scopeFactory,
@@ -284,6 +286,18 @@ public sealed class WorkerIpcServer : BackgroundService
         }
     }
 
+    private FolderSyncApiClient CreateAuthenticatedApi(IServiceScope scope)
+    {
+        var api = scope.ServiceProvider.GetRequiredService<FolderSyncApiClient>();
+        var stored = _database.GetSetting("access_token");
+        if (!string.IsNullOrWhiteSpace(stored))
+        {
+            api.SetToken(CredentialStore.Unprotect(stored));
+        }
+
+        return api;
+    }
+
     private async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken ct)
     {
         switch (request.Command)
@@ -344,6 +358,38 @@ public sealed class WorkerIpcServer : BackgroundService
 
                 return IpcResponse.Ok();
             }
+
+            case IpcCommands.ListConflicts:
+            {
+                var payload = Deserialize<ConflictPayload>(request);
+                if (payload is null || string.IsNullOrWhiteSpace(payload.FolderUuid))
+                {
+                    return IpcResponse.Fail("A sync folder is required.");
+                }
+
+                using var scope = _scopeFactory.CreateScope();
+                var api = CreateAuthenticatedApi(scope);
+                var conflicts = await api.GetConflictsAsync(payload.FolderUuid, ct);
+                return IpcResponse.Ok(JsonSerializer.SerializeToElement(conflicts, Json));
+            }
+
+            case IpcCommands.ResolveConflict:
+            {
+                var payload = Deserialize<ResolveConflictPayload>(request);
+                if (payload is null || string.IsNullOrWhiteSpace(payload.FolderUuid)
+                    || string.IsNullOrWhiteSpace(payload.ConflictUuid))
+                {
+                    return IpcResponse.Fail("A folder and conflict are required.");
+                }
+
+                using var scope = _scopeFactory.CreateScope();
+                var api = CreateAuthenticatedApi(scope);
+                await api.ResolveConflictAsync(payload.FolderUuid, payload.ConflictUuid, payload.Resolution, ct);
+                return IpcResponse.Ok();
+            }
+
+            case IpcCommands.RefreshRestores:
+                return IpcResponse.Ok();
 
             case IpcCommands.AddFolder:
             {

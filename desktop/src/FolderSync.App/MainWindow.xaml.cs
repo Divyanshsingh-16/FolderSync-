@@ -31,6 +31,8 @@ public partial class MainWindow : Window
 
     private void GoRestores(object sender, RoutedEventArgs e) => _navigation.NavigateTo<RestoreManagementPage>();
 
+    private void GoSyncConflicts(object sender, RoutedEventArgs e) => _navigation.NavigateTo<SyncConflictsPage>();
+
     private void GoDevices(object sender, RoutedEventArgs e) => _navigation.NavigateTo<DeviceInfoPage>();
 
     private void GoSubscription(object sender, RoutedEventArgs e) => _navigation.NavigateTo<SubscriptionUsagePage>();

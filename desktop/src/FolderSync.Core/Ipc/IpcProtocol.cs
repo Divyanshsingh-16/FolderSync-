@@ -15,6 +15,9 @@ public static class IpcCommands
     public const string GetStatus = "get_status";
     public const string CancelJob = "cancel_job";
     public const string Logout = "logout";
+    public const string ListConflicts = "list_conflicts";
+    public const string ResolveConflict = "resolve_conflict";
+    public const string RefreshRestores = "refresh_restores";
 }
 
 public sealed record IpcRequest(

@@ -13,6 +13,9 @@
                 <TextBox Text="{Binding ApiBaseUrl}" IsReadOnly="True" AutomationProperties.Name="API base URL" />
                 <TextBlock Text="Background service pipe" Style="{StaticResource SectionTitle}" />
                 <TextBox Text="{Binding PipeName}" IsReadOnly="True" AutomationProperties.Name="Service pipe" />
+                <TextBlock Text="Theme" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding Theme}" Margin="0,0,0,4" />
+                <Button Content="Toggle light / dark theme" Command="{Binding ToggleThemeCommand}" Margin="0,0,0,12" />
                 <TextBlock Text="Service status" Style="{StaticResource SectionTitle}" />
                 <TextBlock Text="{Binding ServiceStatus}" Margin="0,0,0,12" />
                 <StackPanel Orientation="Horizontal">

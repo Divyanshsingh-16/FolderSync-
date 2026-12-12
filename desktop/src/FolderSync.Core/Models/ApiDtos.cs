@@ -103,6 +103,8 @@ public sealed record ManifestFileDto(
 public sealed record JobListResponse(
     [property: JsonPropertyName("data")] List<BackupJobDto>? Data);
 
+public sealed record ChunkRangeResult(byte[] Bytes, long Total, long From, long To);
+
 public sealed record ChunkCheckResponse(
     [property: JsonPropertyName("missing")] List<string>? Missing);
 
@@ -149,11 +151,42 @@ public sealed record BackupScheduleDto(
 public sealed record ScheduleListResponse(
     [property: JsonPropertyName("data")] List<BackupScheduleDto>? Data);
 
+public sealed record SnapshotFileDto(
+    [property: JsonPropertyName("id")] long Id,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("sha256")] string? Sha256,
+    [property: JsonPropertyName("size_bytes")] long SizeBytes,
+    [property: JsonPropertyName("chunks")] List<ManifestChunkDto>? Chunks);
+
+public sealed record SnapshotFileListResponse(
+    [property: JsonPropertyName("data")] List<SnapshotFileDto>? Data);
+
+public sealed record FolderConfigDto(
+    [property: JsonPropertyName("uuid")] string Uuid,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("mode")] string Mode);
+
+public sealed record FolderConfigListResponse(
+    [property: JsonPropertyName("data")] List<FolderConfigDto>? Data);
+
+public sealed record FolderSyncConflictDto(
+    [property: JsonPropertyName("uuid")] string Uuid,
+    [property: JsonPropertyName("folder_uuid")] string? FolderUuid,
+    [property: JsonPropertyName("relative_path")] string RelativePath,
+    [property: JsonPropertyName("resolution")] string? Resolution,
+    [property: JsonPropertyName("local_modified_at")] DateTimeOffset? LocalModifiedAt,
+    [property: JsonPropertyName("remote_modified_at")] DateTimeOffset? RemoteModifiedAt);
+
+public sealed record FolderSyncConflictListResponse(
+    [property: JsonPropertyName("data")] List<FolderSyncConflictDto>? Data);
+
 public sealed record RestoreDto(
     [property: JsonPropertyName("uuid")] string Uuid,
     [property: JsonPropertyName("snapshot_uuid")] string? SnapshotUuid,
     [property: JsonPropertyName("mode")] string? Mode,
     [property: JsonPropertyName("target_path")] string? TargetPath,
+    [property: JsonPropertyName("file_ids")] List<long>? FileIds,
     [property: JsonPropertyName("status")] string? Status,
     [property: JsonPropertyName("verification_result")] string? VerificationResult,
     [property: JsonPropertyName("original_preserved")] bool OriginalPreserved,

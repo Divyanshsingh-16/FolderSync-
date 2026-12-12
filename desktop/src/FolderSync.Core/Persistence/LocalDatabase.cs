@@ -261,6 +261,47 @@ public sealed class LocalDatabase : IDisposable
         return hashes;
     }
 
+    public long GetDownloadOffset(string restoreUuid, string chunkSha256)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT offset_bytes FROM restore_downloads
+            WHERE restore_uuid = $restore AND chunk_sha256 = $chunk LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$restore", restoreUuid);
+        command.Parameters.AddWithValue("$chunk", chunkSha256);
+        return command.ExecuteScalar() is long value ? value : 0;
+    }
+
+    public void SetDownloadOffset(string restoreUuid, string chunkSha256, long offset, long totalBytes)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO restore_downloads(restore_uuid, chunk_sha256, offset_bytes, total_bytes, updated_at)
+            VALUES ($restore, $chunk, $offset, $total, $updated)
+            ON CONFLICT(restore_uuid, chunk_sha256) DO UPDATE SET
+                offset_bytes = excluded."offset_bytes", total_bytes = excluded."total_bytes",
+                updated_at = excluded."updated_at";
+            """;
+        command.Parameters.AddWithValue("$restore", restoreUuid);
+        command.Parameters.AddWithValue("$chunk", chunkSha256);
+        command.Parameters.AddWithValue("$offset", offset);
+        command.Parameters.AddWithValue("$total", totalBytes);
+        command.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
+    public void ClearDownloadOffsets(string restoreUuid)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM restore_downloads WHERE restore_uuid = $restore;";
+        command.Parameters.AddWithValue("$restore", restoreUuid);
+        command.ExecuteNonQuery();
+    }
+
     public IReadOnlyList<(string Timestamp, string Level, string Message, string? Detail)> GetActivityLogs(int limit = 100)
     {
         using var connection = Open();
@@ -324,6 +365,10 @@ public sealed class LocalDatabase : IDisposable
                 job_uuid TEXT NOT NULL, relative_path TEXT NOT NULL, sha256 TEXT NOT NULL,
                 plain_size INTEGER NOT NULL, uploaded INTEGER NOT NULL,
                 PRIMARY KEY(job_uuid, relative_path));
+            CREATE TABLE IF NOT EXISTS restore_downloads (
+                restore_uuid TEXT NOT NULL, chunk_sha256 TEXT NOT NULL,
+                offset_bytes INTEGER NOT NULL, total_bytes INTEGER NOT NULL,
+                updated_at TEXT NOT NULL, PRIMARY KEY(restore_uuid, chunk_sha256));
             CREATE TABLE IF NOT EXISTS activity_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL,
                 level TEXT NOT NULL, message TEXT NOT NULL, detail TEXT);

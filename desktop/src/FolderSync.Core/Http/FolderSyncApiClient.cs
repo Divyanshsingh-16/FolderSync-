@@ -308,18 +308,117 @@ public sealed class FolderSyncApiClient
         string mode,
         string targetPath,
         bool tallyClosedAttested,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyList<long>? fileIds = null)
     {
         var response = await PostAsync($"{_apiPrefix}/tally/restores", new
         {
             snapshot_uuid = snapshotUuid,
             mode,
             target_path = targetPath,
+            file_ids = fileIds,
             tally_closed_attested = tallyClosedAttested,
             warn_acknowledged = true,
         }, ct);
         return (await ReadAsync<DataEnvelope<RestoreDto>>(response, ct)).Data
             ?? throw new ApiException("invalid_response", "The API did not return a restore.", 502);
+    }
+
+    public async Task<IReadOnlyList<SnapshotFileDto>> GetSnapshotFilesAsync(string snapshotUuid, CancellationToken ct)
+    {
+        var response = await GetAsync(
+            $"{_apiPrefix}/snapshots/{Uri.EscapeDataString(snapshotUuid)}/files", ct);
+        var payload = await ReadAsync<SnapshotFileListResponse>(response, ct);
+        return payload.Data ?? [];
+    }
+
+    public async Task<byte[]> DownloadChunkAsync(string snapshotUuid, string sha256, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"{_apiPrefix}/snapshots/{Uri.EscapeDataString(snapshotUuid)}/chunks/{Uri.EscapeDataString(sha256)}");
+        using var response = await SendAsync(request, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    /// <summary>
+    /// Downloads a chunk with an HTTP Range request. Returns the bytes received
+    /// plus the server-declared total and the exact covered range so the caller
+    /// can persist progress and resume after a restart.
+    /// </summary>
+    public async Task<ChunkRangeResult> DownloadChunkRangeAsync(
+        string snapshotUuid,
+        string sha256,
+        long offset,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"{_apiPrefix}/snapshots/{Uri.EscapeDataString(snapshotUuid)}/chunks/{Uri.EscapeDataString(sha256)}");
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
+        using var response = await SendAsync(request, ct);
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+
+        if (response.StatusCode != System.Net.HttpStatusCode.PartialContent || response.Content.Headers.ContentRange is null)
+        {
+            // Server ignored the range: treat as a complete body starting at zero.
+            return new ChunkRangeResult(bytes, bytes.Length, 0, bytes.Length);
+        }
+
+        var range = response.Content.Headers.ContentRange;
+        return new ChunkRangeResult(bytes, range.Length ?? bytes.Length, range.From ?? 0, range.To ?? (range.From ?? 0) + bytes.Length - 1);
+    }
+
+    public async Task BeginRestoreAsync(string restoreUuid, CancellationToken ct)
+    {
+        await PostNoContentAsync($"{_apiPrefix}/tally/restores/{Uri.EscapeDataString(restoreUuid)}/begin", new { }, ct);
+    }
+
+    public async Task CompleteRestoreAsync(string restoreUuid, int restoredFiles, CancellationToken ct)
+    {
+        await PostNoContentAsync(
+            $"{_apiPrefix}/tally/restores/{Uri.EscapeDataString(restoreUuid)}/complete",
+            new { verification_result = "passed", restored_files = restoredFiles },
+            ct);
+    }
+
+    public async Task FailRestoreAsync(string restoreUuid, string errorCode, CancellationToken ct)
+    {
+        await PostNoContentAsync(
+            $"{_apiPrefix}/tally/restores/{Uri.EscapeDataString(restoreUuid)}/fail",
+            new { error_code = errorCode },
+            ct);
+    }
+
+    public async Task<IReadOnlyList<FolderConfigDto>> GetFoldersAsync(CancellationToken ct)
+    {
+        var response = await GetAsync($"{_apiPrefix}/folders", ct);
+        var payload = await ReadAsync<FolderConfigListResponse>(response, ct);
+        return payload.Data ?? [];
+    }
+
+    public async Task StartFolderSyncAsync(
+        string folderUuid,
+        IReadOnlyList<object> files,
+        CancellationToken ct)
+    {
+        await PostNoContentAsync(
+            $"{_apiPrefix}/folders/{Uri.EscapeDataString(folderUuid)}/sync-runs",
+            new { files },
+            ct);
+    }
+
+    public async Task<IReadOnlyList<FolderSyncConflictDto>> GetConflictsAsync(string folderUuid, CancellationToken ct)
+    {
+        var response = await GetAsync($"{_apiPrefix}/folders/{Uri.EscapeDataString(folderUuid)}/conflicts", ct);
+        var payload = await ReadAsync<FolderSyncConflictListResponse>(response, ct);
+        return payload.Data ?? [];
+    }
+
+    public async Task ResolveConflictAsync(string folderUuid, string conflictUuid, string resolution, CancellationToken ct)
+    {
+        await PostNoContentAsync(
+            $"{_apiPrefix}/folders/{Uri.EscapeDataString(folderUuid)}/conflicts/{Uri.EscapeDataString(conflictUuid)}/resolve",
+            new { resolution },
+            ct);
     }
 
     public async Task<IReadOnlyList<SnapshotDto>> GetSnapshotsAsync(CancellationToken ct)

@@ -24,6 +24,7 @@
                         <Button Content="Schedules" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSchedules" />
                         <Button Content="Backup history" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoHistory" />
                         <Button Content="Restores" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoRestores" />
+                        <Button Content="Sync conflicts" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSyncConflicts" />
                         <Button Content="Devices" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoDevices" />
                         <Button Content="Subscription" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoSubscription" />
                         <Button Content="Activity logs" HorizontalAlignment="Stretch" Margin="0,0,0,4" Click="GoActivityLogs" />

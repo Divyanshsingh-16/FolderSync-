@@ -52,6 +52,7 @@ public partial class App : Application
         services.AddSingleton<BackupSchedulesViewModel>();
         services.AddSingleton<BackupHistoryViewModel>();
         services.AddSingleton<RestoreManagementViewModel>();
+        services.AddSingleton<SyncConflictsViewModel>();
         services.AddSingleton<DeviceInfoViewModel>();
         services.AddSingleton<SubscriptionUsageViewModel>();
         services.AddSingleton<ActivityLogsViewModel>();
@@ -65,6 +66,7 @@ public partial class App : Application
         services.AddTransient<BackupSchedulesPage>();
         services.AddTransient<BackupHistoryPage>();
         services.AddTransient<RestoreManagementPage>();
+        services.AddTransient<SyncConflictsPage>();
         services.AddTransient<DeviceInfoPage>();
         services.AddTransient<SubscriptionUsagePage>();
         services.AddTransient<ActivityLogsPage>();
@@ -72,6 +74,9 @@ public partial class App : Application
         services.AddTransient<MainWindow>();
 
         Services = services.BuildServiceProvider();
+
+        var localDatabase = Services.GetRequiredService<LocalDatabase>();
+        ThemeService.Apply(localDatabase.GetSetting(ThemeService.SettingKey), localDatabase);
 
         var mainWindow = Services.GetRequiredService<MainWindow>();
         var navigation = Services.GetRequiredService<INavigationService>();

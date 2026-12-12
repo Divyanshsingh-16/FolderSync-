@@ -32,6 +32,8 @@ try
     builder.Services.AddHttpClient<FolderSyncApiClient>();
     builder.Services.AddSingleton<FolderReconciler>();
     builder.Services.AddSingleton<JobRunner>();
+    builder.Services.AddSingleton<RestoreRunner>();
+    builder.Services.AddSingleton<FolderSyncRunner>();
     builder.Services.AddSingleton<WorkerIpcServer>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<WorkerIpcServer>());
     builder.Services.AddHostedService<Worker>();

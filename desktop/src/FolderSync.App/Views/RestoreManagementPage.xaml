@@ -7,13 +7,16 @@
             <TextBlock Text="Restore management" Style="{StaticResource PageTitle}" />
             <TextBlock Text="Restores never modify original data unless you explicitly choose the original location and acknowledge the warning." Style="{StaticResource MutedText}" Margin="0,0,0,16" />
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ProgressMessage}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="Create a restore" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="Snapshot UUID" />
-                    <ComboBox ItemsSource="{Binding Snapshots}" SelectedValue="{Binding SnapshotUuid}" SelectedValuePath="Uuid"
+                    <TextBlock Text="Snapshot" />
+                    <ComboBox ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}"
                               DisplayMemberPath="Uuid" AutomationProperties.Name="Snapshot" />
+                    <Button Content="Load files" Command="{Binding LoadFilesCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" SelectionMode="Extended" SelectionChanged="FilesSelectionChanged" DisplayMemberPath="Path" Height="120" Margin="0,8,0,8" />
                     <TextBlock Text="Target folder" />
                     <TextBox Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Target folder" />
                     <TextBlock Text="Mode" />
