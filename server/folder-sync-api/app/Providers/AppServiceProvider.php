@@ -63,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
             urlencode($user->getEmailForPasswordReset()),
         ));
 
-        Horizon::auth(fn (Request $request) => $request->user()?->staffMembership !== null);
+        // Horizon exposes failed-job retry/deletion and supervisor controls, so
+        // access is limited to privileged staff roles rather than every staff row.
+        Horizon::auth(fn (Request $request) => StaffRole::tryFrom(
+            (string) $request->user()?->staffMembership?->role,
+        )?->canSupport() ?? false);
     }
 }

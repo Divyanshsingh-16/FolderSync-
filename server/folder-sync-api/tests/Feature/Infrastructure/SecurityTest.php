@@ -113,4 +113,33 @@ class SecurityTest extends TestCase
 
         $this->actingAs($staff)->get('/horizon')->assertOk();
     }
+
+    public function test_horizon_dashboard_denies_unauthenticated_visitors(): void
+    {
+        $this->get('/horizon')->assertForbidden();
+    }
+
+    public function test_horizon_dashboard_allows_admin_staff(): void
+    {
+        $staff = User::factory()->create();
+        StaffMember::create(['user_id' => $staff->id, 'role' => 'admin']);
+
+        $this->actingAs($staff)->get('/horizon')->assertOk();
+    }
+
+    public function test_horizon_dashboard_rejects_analyst_staff(): void
+    {
+        $staff = User::factory()->create();
+        StaffMember::create(['user_id' => $staff->id, 'role' => 'analyst']);
+
+        $this->actingAs($staff)->get('/horizon')->assertForbidden();
+    }
+
+    public function test_horizon_dashboard_rejects_staff_with_an_unknown_role(): void
+    {
+        $staff = User::factory()->create();
+        StaffMember::create(['user_id' => $staff->id, 'role' => 'unknown']);
+
+        $this->actingAs($staff)->get('/horizon')->assertForbidden();
+    }
 }
