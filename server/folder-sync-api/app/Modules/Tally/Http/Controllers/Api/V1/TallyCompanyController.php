@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tally\Http\Controllers\Api\V1;
 
+use App\Modules\Billing\Services\EntitlementService;
 use App\Modules\Devices\Models\Device;
 use App\Modules\Storage\Models\BackupJob;
 use App\Modules\Storage\Models\BackupSnapshot;
@@ -18,7 +19,10 @@ use Illuminate\Support\Facades\Gate;
 
 final class TallyCompanyController
 {
-    public function __construct(private readonly ActiveTenantResolver $tenants) {}
+    public function __construct(
+        private readonly ActiveTenantResolver $tenants,
+        private readonly EntitlementService $entitlements,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -34,6 +38,13 @@ final class TallyCompanyController
         $tenant = $this->tenants->resolve($request->user());
         Gate::authorize('operateBackups', $tenant);
         $data = $request->validated();
+
+        if (TallyCompany::where('tenant_id', $tenant->id)->count() >= $this->entitlements->maxBackupSets($tenant)) {
+            return response()->json([
+                'code' => 'backup_set_limit_reached',
+                'message' => 'The plan backup-set limit has been reached.',
+            ], 422);
+        }
 
         $device = Device::where('tenant_id', $tenant->id)->where('uuid', $data['device_id'])->first();
 

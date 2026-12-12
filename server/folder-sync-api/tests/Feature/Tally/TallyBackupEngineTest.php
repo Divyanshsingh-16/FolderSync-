@@ -51,6 +51,26 @@ class TallyBackupEngineTest extends TestCase
         $this->assertSame($company->id, $job->tally_company_id);
     }
 
+    public function test_tally_company_creation_respects_plan_backup_set_limit(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $tenant->subscription()->firstOrFail()->plan()->firstOrFail()->update(['max_backup_sets' => 1]);
+        $device = $this->createDeviceFor($tenant, $user);
+        $payload = [
+            'name' => 'Acme Traders',
+            'data_path' => 'C:\\Tally\\Acme',
+            'device_id' => $device->uuid,
+        ];
+
+        $this->postJson('/api/v1/tally/companies', $payload)->assertCreated();
+        $this->postJson('/api/v1/tally/companies', array_merge($payload, ['name' => 'Second Traders']))
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'backup_set_limit_reached');
+
+        $this->assertSame(1, TallyCompany::where('tenant_id', $tenant->id)->count());
+    }
+
     public function test_strict_mode_without_closed_attestation_returns_422(): void
     {
         [$user, $tenant] = $this->createCustomer();
