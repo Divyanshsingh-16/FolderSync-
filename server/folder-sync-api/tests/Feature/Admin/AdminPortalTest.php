@@ -8,6 +8,7 @@ use App\Modules\Billing\Models\Payment;
 use App\Modules\Billing\Models\Plan;
 use App\Modules\Storage\Enums\BackupJobStatus;
 use App\Modules\Storage\Models\BackupJob;
+use App\Modules\Tally\Models\RetentionPolicy;
 use App\Modules\Tenancy\Models\StaffMember;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,6 +154,36 @@ class AdminPortalTest extends TestCase
             ->assertJsonPath('data.succeeded_count', 1);
         $this->getJson('/api/v1/admin/audit-logs?action=admin.customer_suspended')->assertOk()
             ->assertJsonPath('total', 0);
+    }
+
+    public function test_admin_can_update_retention_policy_within_plan_limit(): void
+    {
+        [$admin, $tenant] = $this->createCustomer();
+        StaffMember::create(['user_id' => $admin->id, 'role' => 'admin']);
+        $policy = RetentionPolicy::factory()->create(['tenant_id' => $tenant->id]);
+        $this->actingAs($admin);
+
+        $this->patchJson('/api/v1/admin/retention-policies/'.$policy->id, [
+            'daily_count' => 3,
+            'max_age_days' => 30,
+        ])->assertOk()->assertJsonPath('data.daily_count', 3);
+
+        $this->assertSame(3, $policy->fresh()->daily_count);
+        $this->assertDatabaseHas('audit_logs', ['action' => AuditAction::AdminRetentionUpdated->value]);
+    }
+
+    public function test_retention_policy_cannot_exceed_plan_retention_days(): void
+    {
+        [$admin, $tenant] = $this->createCustomer();
+        StaffMember::create(['user_id' => $admin->id, 'role' => 'admin']);
+        $subscription = $tenant->subscription()->firstOrFail();
+        $plan = $subscription->plan()->firstOrFail();
+        $plan->update(['retention_days' => 30]);
+        $policy = RetentionPolicy::factory()->create(['tenant_id' => $tenant->id]);
+        $this->actingAs($admin);
+
+        $this->patchJson('/api/v1/admin/retention-policies/'.$policy->id, ['max_age_days' => 400])
+            ->assertStatus(422);
     }
 
     public function test_customer_detail_exposes_no_backup_contents(): void

@@ -2,8 +2,11 @@
 
 namespace App\Modules\Admin\Http\Controllers\Api\V1;
 
+use App\Modules\Admin\Http\Requests\UpdateRetentionPolicyRequest;
 use App\Modules\Admin\Services\AdminService;
 use App\Modules\Billing\Models\Plan;
+use App\Modules\Billing\Services\EntitlementService;
+use App\Modules\Tally\Models\RetentionPolicy;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,6 +116,21 @@ final class AdminController
     public function retentionPolicies(): JsonResponse
     {
         return response()->json(['data' => $this->admin->retentionPolicies()]);
+    }
+
+    public function updateRetentionPolicy(UpdateRetentionPolicyRequest $request, RetentionPolicy $policy): JsonResponse
+    {
+        Gate::authorize('manageAdmin');
+        $planLimit = app(EntitlementService::class)->retentionDays(
+            $policy->tenant()->firstOrFail(),
+        );
+        $data = $request->validated();
+
+        if (isset($data['max_age_days']) && $data['max_age_days'] > $planLimit) {
+            abort(422, 'The plan retention limit cannot be exceeded.');
+        }
+
+        return response()->json(['data' => $this->admin->updateRetentionPolicy($policy, $data)]);
     }
 
     public function paymentStatistics(): JsonResponse

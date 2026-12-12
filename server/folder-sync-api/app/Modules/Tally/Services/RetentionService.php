@@ -3,19 +3,24 @@
 namespace App\Modules\Tally\Services;
 
 use App\Modules\Billing\Models\StorageUsage;
+use App\Modules\Billing\Services\EntitlementService;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Enums\BackupSnapshotStatus;
 use App\Modules\Storage\Enums\ChunkState;
 use App\Modules\Storage\Models\BackupEvent;
 use App\Modules\Storage\Models\BackupSnapshot;
 use App\Modules\Storage\Models\StorageChunk;
+use App\Modules\Tally\Enums\RestoreStatus;
 use App\Modules\Tally\Models\RetentionPolicy;
+use App\Modules\Tally\Models\TallyRestore;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class RetentionService
 {
+    public function __construct(private readonly EntitlementService $entitlements) {}
+
     /**
      * Marks snapshots past the configured policy as expired. Physical removal is
      * handled only by garbage collection after the grace period, and legal holds
@@ -26,6 +31,11 @@ final class RetentionService
     public function apply(Tenant $tenant): array
     {
         $expired = [];
+        $planDays = $this->entitlements->retentionDays($tenant);
+        $protected = TallyRestore::where('tenant_id', $tenant->id)
+            ->whereIn('status', [RestoreStatus::Pending, RestoreStatus::Preparing])
+            ->pluck('backup_snapshot_id')
+            ->all();
         $policies = RetentionPolicy::where('tenant_id', $tenant->id)->get();
 
         foreach ($policies as $policy) {
@@ -48,8 +58,14 @@ final class RetentionService
             $keep = $this->retentionSet($snapshots, $policy);
             $latestId = $snapshots->first()->id;
 
+            $maxAgeDays = min($policy->max_age_days, $planDays);
+
             foreach ($snapshots as $snapshot) {
-                $tooOld = $snapshot->created_at->lt(now()->subDays($policy->max_age_days));
+                if (in_array($snapshot->id, $protected, true)) {
+                    continue;
+                }
+
+                $tooOld = $snapshot->created_at->lt(now()->subDays($maxAgeDays));
 
                 if (! $tooOld && in_array($snapshot->id, $keep, true)) {
                     continue;

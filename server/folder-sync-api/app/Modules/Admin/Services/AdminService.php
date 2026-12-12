@@ -220,6 +220,17 @@ final class AdminService
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateRetentionPolicy(RetentionPolicy $policy, array $data): RetentionPolicy
+    {
+        $policy->update($data);
+        $this->audit->record(AuditAction::AdminRetentionUpdated, $policy, $data, null, $policy->tenant_id);
+
+        return $policy->refresh()->load('tenant');
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function paymentStatistics(): array
