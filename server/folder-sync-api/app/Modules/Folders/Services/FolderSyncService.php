@@ -181,6 +181,23 @@ final class FolderSyncService
             $plan['to_upload'][] = $conflict->relative_path;
         } elseif ($resolution === ConflictResolution::KeepRemote) {
             $plan['to_download'][] = $conflict->relative_path;
+        } elseif ($resolution === ConflictResolution::LaterVersion) {
+            $localAt = $conflict->local_modified_at;
+            $remoteAt = $conflict->remote_modified_at;
+
+            if ($localAt === null || $remoteAt === null || $localAt->equalTo($remoteAt)) {
+                throw new StorageException(
+                    'Choosing the later version requires different local and remote modification times.',
+                    'later_version_undetermined',
+                    422,
+                );
+            }
+
+            if ($localAt->greaterThan($remoteAt)) {
+                $plan['to_upload'][] = $conflict->relative_path;
+            } else {
+                $plan['to_download'][] = $conflict->relative_path;
+            }
         }
 
         $plan['conflicts'] = $conflicts;

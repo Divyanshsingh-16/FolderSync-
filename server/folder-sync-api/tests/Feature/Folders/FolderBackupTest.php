@@ -309,7 +309,7 @@ class FolderBackupTest extends TestCase
         ])->save();
     }
 
-    private function createSnapshot(FolderConfig $config, string $hashChar): void
+    private function createSnapshot(FolderConfig $config, string $hashChar, ?Carbon $modifiedAt = null): void
     {
         $job = BackupJob::create([
             'tenant_id' => $config->tenant_id,
