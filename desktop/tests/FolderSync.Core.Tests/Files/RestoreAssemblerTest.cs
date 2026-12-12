@@ -65,6 +65,25 @@ public class RestoreAssemblerTest
             new RestoreAssembler().AssembleAsync(item, root.Path, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task AssembleAsync_RejectsSymlinkEscapeInDestination()
+    {
+        using var root = new TempDirectory();
+        using var outside = new TempDirectory();
+        Directory.CreateSymbolicLink(Path.Combine(root.Path, "company"), outside.Path);
+        var plain = Encoding.UTF8.GetBytes("payload");
+        var item = new RestoreItem(
+            "company/ledger.dat",
+            Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant(),
+            plain.Length,
+            [MakeChunk(plain)]);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new RestoreAssembler().AssembleAsync(item, root.Path, CancellationToken.None));
+
+        Assert.False(File.Exists(Path.Combine(outside.Path, "ledger.dat")));
+    }
+
     private static RestoreChunk MakeChunk(byte[] plain) =>
         new(Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant(), plain.Length, Compress(plain));
 
@@ -76,7 +95,11 @@ public class RestoreAssemblerTest
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory() => Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"restore-{Guid.NewGuid():N}");
+        public TempDirectory()
+        {
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"restore-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(Path);
+        }
 
         public string Path { get; }
 

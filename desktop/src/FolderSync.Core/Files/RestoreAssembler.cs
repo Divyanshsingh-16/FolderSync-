@@ -19,6 +19,26 @@ public sealed record RestoreResult(string Destination, string Sha256, long Size)
 /// </summary>
 public sealed class RestoreAssembler
 {
+    private static void EnsureNoSymlinkEscape(string root, string destinationDirectory)
+    {
+        var current = destinationDirectory;
+        while (current.Length > root.Length && current.StartsWith(root, StringComparison.Ordinal))
+        {
+            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidOperationException("The restore destination contains a symbolic link.");
+            }
+
+            var parent = Path.GetDirectoryName(current);
+            if (parent is null || parent == current)
+            {
+                break;
+            }
+
+            current = parent;
+        }
+    }
+
     public async Task<RestoreResult> AssembleAsync(
         RestoreItem item,
         string targetRoot,
@@ -40,7 +60,9 @@ public sealed class RestoreAssembler
             throw new InvalidOperationException("The manifest path escapes the restore target.");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var destinationDirectory = Path.GetDirectoryName(destination)!;
+        EnsureNoSymlinkEscape(root, destinationDirectory);
+        Directory.CreateDirectory(destinationDirectory);
 
         var staging = destination + ".foldersync-staging";
         var context = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
