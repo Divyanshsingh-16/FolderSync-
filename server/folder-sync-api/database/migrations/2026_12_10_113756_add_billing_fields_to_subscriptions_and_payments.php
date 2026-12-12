@@ -27,7 +27,8 @@ return new class extends Migration
     {
         Schema::table('payments', function (Blueprint $table) {
             $table->dropUnique('payments_provider_event_unique');
-            $table->dropColumn(['plan_id', 'provider_event_id', 'failure_reason', 'period_start', 'period_end']);
+            $table->dropConstrainedForeignId('plan_id');
+            $table->dropColumn(['provider_event_id', 'failure_reason', 'period_start', 'period_end']);
         });
 
         Schema::table('subscriptions', function (Blueprint $table) {

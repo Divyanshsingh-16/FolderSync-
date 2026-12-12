@@ -17,8 +17,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('audit_logs', function (Blueprint $table) {
+            $table->dropForeign(['device_id']);
             $table->dropIndex(['device_id', 'created_at']);
-            $table->dropConstrainedForeignId('device_id');
+            $table->dropColumn('device_id');
         });
     }
 };

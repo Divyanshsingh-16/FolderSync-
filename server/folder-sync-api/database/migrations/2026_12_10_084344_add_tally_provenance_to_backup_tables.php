@@ -28,13 +28,14 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('backup_snapshots', function (Blueprint $table) {
-            $table->dropColumn(['tally_company_id', 'capture_method', 'consistency_note', 'tally_version']);
+            $table->dropConstrainedForeignId('tally_company_id');
+            $table->dropColumn(['capture_method', 'consistency_note', 'tally_version']);
         });
 
         Schema::table('backup_jobs', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('tally_company_id');
+            $table->dropConstrainedForeignId('backup_schedule_id');
             $table->dropColumn([
-                'tally_company_id',
-                'backup_schedule_id',
                 'source_type',
                 'capture_method',
                 'tally_closed_attested',

@@ -16,7 +16,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('backup_jobs', function (Blueprint $table) {
-            $table->dropColumn('folder_config_id');
+            $table->dropConstrainedForeignId('folder_config_id');
         });
     }
 };
