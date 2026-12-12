@@ -15,6 +15,11 @@ Schedule::command('backup:run-due-schedules')
     ->withoutOverlapping(10)
     ->onOneServer();
 
+Schedule::command('backup:run-due-folders')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->onOneServer();
+
 Schedule::command('storage:apply-retention')
     ->dailyAt('02:00')
     ->withoutOverlapping(60)

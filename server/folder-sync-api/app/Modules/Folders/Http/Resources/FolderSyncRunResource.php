@@ -14,6 +14,7 @@ class FolderSyncRunResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
+            'folder_uuid' => $this->whenLoaded('config', fn () => $this->config->uuid),
             'status' => $this->status,
             'direction' => $this->direction,
             'snapshot_uuid' => $this->snapshot_uuid,

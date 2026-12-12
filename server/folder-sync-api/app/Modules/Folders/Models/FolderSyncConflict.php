@@ -39,4 +39,9 @@ class FolderSyncConflict extends Model
     {
         return $this->belongsTo(FolderSyncRun::class, 'sync_run_id');
     }
+
+    public function config(): BelongsTo
+    {
+        return $this->belongsTo(FolderConfig::class, 'folder_config_id');
+    }
 }

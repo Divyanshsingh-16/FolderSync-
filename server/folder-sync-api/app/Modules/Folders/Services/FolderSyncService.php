@@ -76,9 +76,53 @@ final class FolderSyncService
             'unchanged' => [],
             'conflicts' => [],
             'deletions' => [],
+            'moves' => [],
         ];
 
+        // A local file with the same content hash as a missing remote path is a
+        // reliable rename/move candidate. Ambiguous hashes are never treated as
+        // moves; they remain an upload plus a preserved deletion.
+        $localByHash = [];
+        foreach ($local as $candidatePath => $entry) {
+            if (isset($remote[$candidatePath])) {
+                continue;
+            }
+            $localByHash[$entry['sha256']][] = $candidatePath;
+        }
+        foreach ($localByHash as &$candidates) {
+            if (count($candidates) !== 1) {
+                $candidates = [];
+            }
+        }
+        unset($candidates);
+        $movedTargets = [];
+        $movedSources = [];
+
+        foreach ($remote as $remotePath => $entry) {
+            if (isset($local[$remotePath])) {
+                continue;
+            }
+
+            $candidates = $localByHash[$entry['sha256']] ?? [];
+            $target = $candidates[0] ?? null;
+
+            if ($target !== null && ! isset($movedTargets[$target])) {
+                $movedTargets[$target] = true;
+                $movedSources[$remotePath] = true;
+                $plan['moves'][] = ['from' => $remotePath, 'to' => $target];
+            }
+        }
+
         foreach (array_unique([...array_keys($local), ...array_keys($remote)]) as $path) {
+            if (isset($movedSources[$path])) {
+                continue;
+            }
+
+            if (isset($movedTargets[$path])) {
+                $plan['unchanged'][] = $path;
+
+                continue;
+            }
             $hasLocal = isset($local[$path]);
             $hasRemote = isset($remote[$path]);
             $localHash = $hasLocal ? $local[$path]['sha256'] : null;

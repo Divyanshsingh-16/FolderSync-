@@ -169,7 +169,7 @@ final class FolderController
 
         return FolderSyncRunResource::collection(
             FolderSyncRun::where('tenant_id', $tenant->id)->where('folder_config_id', $config->id)
-                ->orderByDesc('id')->get()
+                ->with('config')->orderByDesc('id')->get()
         )->response();
     }
 
@@ -180,7 +180,7 @@ final class FolderController
 
         return FolderSyncConflictResource::collection(
             FolderSyncConflict::where('tenant_id', $tenant->id)->where('folder_config_id', $config->id)
-                ->orderByDesc('id')->get()
+                ->with('config')->orderByDesc('id')->get()
         )->response();
     }
 

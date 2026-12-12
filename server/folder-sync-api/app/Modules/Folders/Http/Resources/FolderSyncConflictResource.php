@@ -14,6 +14,9 @@ class FolderSyncConflictResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
+            'folder_uuid' => $this->whenLoaded('config', fn () => $this->config->uuid),
+            'folder_name' => $this->whenLoaded('config', fn () => $this->config->name),
+            'folder_path' => $this->whenLoaded('config', fn () => $this->config->path),
             'relative_path' => $this->relative_path,
             'local_sha256' => $this->local_sha256,
             'remote_sha256' => $this->remote_sha256,

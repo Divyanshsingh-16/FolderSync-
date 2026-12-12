@@ -15,6 +15,7 @@ class FolderConfigResource extends JsonResource
         return [
             'uuid' => $this->uuid,
             'name' => $this->name,
+            'path' => $this->path,
             'device_uuid' => $this->whenLoaded('device', fn () => $this->device->uuid),
             'mode' => $this->mode,
             'include_rules' => $this->include_rules,

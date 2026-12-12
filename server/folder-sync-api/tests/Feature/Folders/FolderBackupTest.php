@@ -17,6 +17,7 @@ use App\Modules\Storage\Models\BackupSnapshot;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\ApiTestHelpers;
@@ -47,7 +48,7 @@ class FolderBackupTest extends TestCase
 
         $this->getJson('/api/v1/folders')->assertOk()
             ->assertJsonPath('data.0.name', 'Accounts')
-            ->assertJsonMissingPath('data.0.path');
+            ->assertJsonPath('data.0.path', 'C:\\Data\\Accounts');
     }
 
     public function test_folder_config_can_be_partially_updated(): void
@@ -76,6 +77,20 @@ class FolderBackupTest extends TestCase
         $this->assertSame('folder', $job->source_type);
         $this->assertSame('plain_folder', $job->capture_method);
         $this->assertSame('open', $job->status->value);
+    }
+
+    public function test_due_folder_backups_are_queued_by_scheduled_command(): void
+    {
+        [, $tenant] = $this->createCustomer();
+        $due = $this->createFolder($tenant, FolderMode::Backup);
+        $due->forceFill(['next_run_at' => now()->subMinute()])->save();
+        $future = $this->createFolder($tenant, FolderMode::Backup);
+        $future->forceFill(['next_run_at' => now()->addDay()])->save();
+
+        Artisan::call('backup:run-due-folders');
+
+        $this->assertSame(1, BackupJob::where('tenant_id', $tenant->id)->count());
+        $this->assertSame($due->id, BackupJob::firstOrFail()->folder_config_id);
     }
 
     public function test_sync_mode_folder_cannot_start_a_backup_job(): void
@@ -144,6 +159,46 @@ class FolderBackupTest extends TestCase
         $deletion = FolderDeletion::where('folder_config_id', $config->id)->firstOrFail();
         $this->assertSame('preserved', $deletion->decision);
         $this->assertSame('ledger.dat', $deletion->relative_path);
+    }
+
+    public function test_rename_is_detected_without_a_deletion_or_reupload(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'a', null, 'old.dat');
+        $config->forceFill([
+            'last_synced_manifest_json' => ['old.dat' => ['sha256' => str_repeat('a', 64), 'size' => 100, 'modified_at' => null]],
+        ])->save();
+
+        $response = $this->startSync($config, [self::file('new.dat', 'a', 100)])->assertCreated();
+
+        $plan = $response->json('data.plan');
+        $this->assertSame([['from' => 'old.dat', 'to' => 'new.dat']], $plan['moves']);
+        $this->assertSame([], $plan['deletions']);
+        $this->assertSame([], $plan['to_upload']);
+        $this->assertSame(0, FolderDeletion::where('folder_config_id', $config->id)->count());
+    }
+
+    public function test_ambiguous_hash_is_not_treated_as_a_rename(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'a', null, 'old.dat');
+        $config->forceFill([
+            'last_synced_manifest_json' => ['old.dat' => ['sha256' => str_repeat('a', 64), 'size' => 100, 'modified_at' => null]],
+        ])->save();
+
+        $response = $this->startSync($config, [
+            self::file('first.dat', 'a', 100),
+            self::file('second.dat', 'a', 100),
+        ])->assertCreated();
+
+        $plan = $response->json('data.plan');
+        $this->assertSame([], $plan['moves']);
+        $this->assertSame(['old.dat'], $plan['deletions']);
+        $this->assertCount(2, $plan['to_upload']);
     }
 
     public function test_large_file_is_rejected_before_a_sync_run_is_created(): void
@@ -309,7 +364,7 @@ class FolderBackupTest extends TestCase
         ])->save();
     }
 
-    private function createSnapshot(FolderConfig $config, string $hashChar, ?Carbon $modifiedAt = null): void
+    private function createSnapshot(FolderConfig $config, string $hashChar, ?Carbon $modifiedAt = null, string $path = 'ledger.dat'): void
     {
         $job = BackupJob::create([
             'tenant_id' => $config->tenant_id,
@@ -328,7 +383,7 @@ class FolderBackupTest extends TestCase
         BackupFile::create([
             'tenant_id' => $config->tenant_id,
             'snapshot_id' => $snapshot->id,
-            'path' => 'ledger.dat',
+            'path' => $path,
             'entry_type' => 'file',
             'size_bytes' => 100,
             'file_sha256' => str_repeat($hashChar, 64),
