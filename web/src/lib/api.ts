@@ -28,7 +28,7 @@ import type {
   User,
 } from '../types/api'
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8000'
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8001'
 
 export class ApiError extends Error {
   readonly status: number
@@ -90,7 +90,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  me: () => request<ApiItem<User>>('/api/v1/auth/me'),
+  // GET /auth/me returns { user, active_tenant } rather than a wrapped resource.
+  me: async (): Promise<ApiItem<User>> => {
+    const response = await request<{ user: User }>('/api/v1/auth/me')
+    return { data: response.user }
+  },
 
   login: (email: string, password: string) =>
     request<ApiItem<User>>('/api/v1/auth/login', {

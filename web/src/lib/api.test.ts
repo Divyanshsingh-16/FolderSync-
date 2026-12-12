@@ -4,6 +4,8 @@ import { formatBytes, statusTone } from './format'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.resetModules()
   document.cookie.split('; ').forEach((item) => {
     const name = item.split('=')[0]
     if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
@@ -41,6 +43,23 @@ describe('api client', () => {
     expect((init?.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('test token')
   })
 
+  it('reads the current user from the auth/me response shape', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        user: { id: 7, name: 'Asha', email: 'asha@example.test', tenants: [] },
+        active_tenant: { uuid: 'tenant-1', name: 'Asha Traders' },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await api.me()
+
+    expect(response.data.name).toBe('Asha')
+  })
+
   it('creates a folder configuration through the API', async () => {
     document.cookie = 'XSRF-TOKEN=test%20token; path=/'
     const fetchMock = vi.fn().mockResolvedValue({
@@ -67,5 +86,39 @@ describe('api client', () => {
 
     await expect(api.checkout({ plan_code: 'starter', provider: 'razorpay', intent: 'new' }))
       .rejects.toMatchObject({ status: 422, code: 'validation_failed', message: 'Invalid input.' } satisfies Partial<ApiError>)
+  })
+
+  it('uses the documented local API port when no base URL is configured', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    vi.stubEnv('VITE_API_BASE_URL', '')
+    vi.resetModules()
+    const { api: freshApi } = await import('./api')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ user: { id: 1, name: 'Asha', email: 'asha@example.test', tenants: [] } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await freshApi.me()
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://localhost:8001/api/v1/auth/me')
+  })
+
+  it('honours an explicitly configured API base URL', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test/')
+    vi.resetModules()
+    const { api: freshApi } = await import('./api')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ user: { id: 1, name: 'Asha', email: 'asha@example.test', tenants: [] } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await freshApi.me()
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://api.example.test/api/v1/auth/me')
   })
 })

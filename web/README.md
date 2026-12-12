@@ -9,7 +9,7 @@ metrics or fake responses.
 Create `.env.local`:
 
 ```bash
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:8001
 ```
 
 The Laravel backend must allow this origin (`FRONTEND_URL` and
