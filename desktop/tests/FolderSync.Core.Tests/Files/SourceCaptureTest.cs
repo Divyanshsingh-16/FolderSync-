@@ -57,6 +57,34 @@ public class SourceCaptureTest
         Assert.Equal(new[] { @"C:\Tally\Data\CompanyA", @"D:\Tally\CompanyB" }, paths);
     }
 
+    [Fact]
+    public async Task TallyDiscovery_RegistryQueryFailsSafeOffWindows()
+    {
+        var discovery = new TallyCompanyDiscovery();
+
+        var result = await discovery.DiscoverFromRegistryAsync(CancellationToken.None);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Empty(result);
+        }
+    }
+
+    [Fact]
+    public void TallyDiscovery_ParsesRegistryOutput()
+    {
+        var output = """
+            HKEY_LOCAL_MACHINE\SOFTWARE\Tally Solutions\TallyPrime
+                DataPath    REG_SZ    C:\Tally\Prime\Data
+                InstallPath REG_SZ    C:\Program Files\TallyPrime
+            """;
+
+        var paths = TallyCompanyDiscovery.ParseRegistryOutput(output);
+
+        Assert.Contains(@"C:\Tally\Prime\Data", paths);
+        Assert.Contains(@"C:\Program Files\TallyPrime", paths);
+    }
+
     private sealed class TempDirectory : IDisposable
     {
         public TempDirectory()

@@ -57,6 +57,60 @@ public sealed class TallyCompanyDiscovery
         return Task.FromResult<IReadOnlyList<TallyInstallation>>(results.DistinctBy(item => item.Path).ToList());
     }
 
+    /// <summary>
+    /// Queries the Windows registry via reg.exe for Tally installations. Uses a
+    /// process rather than a direct registry API so the abstraction compiles and
+    /// fails safe on non-Windows platforms.
+    /// </summary>
+    public async Task<IReadOnlyList<TallyInstallation>> DiscoverFromRegistryAsync(CancellationToken ct)
+    {
+        if (!IsSupported)
+        {
+            return [];
+        }
+
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "reg.exe",
+            Arguments = "query \"HKLM\\SOFTWARE\\Tally Solutions\" /s",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        });
+
+        if (process is null)
+        {
+            return [];
+        }
+
+        var output = await process.StandardOutput.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+
+        return ParseRegistryOutput(output)
+            .Where(Directory.Exists)
+            .Select(path => new TallyInstallation("Tally", path))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Extracts candidate filesystem paths from reg.exe query output.
+    /// </summary>
+    public static IReadOnlyList<string> ParseRegistryOutput(string output)
+    {
+        var paths = new List<string>();
+        foreach (Match match in Regex.Matches(output, @"(?im)^\s*(?:DataPath|InstallPath|Path)\s+REG_SZ\s+(.+?)\s*$"))
+        {
+            var value = match.Groups[1].Value.Trim();
+            if (value.Length > 0)
+            {
+                paths.Add(value);
+            }
+        }
+
+        return paths.Distinct().ToList();
+    }
+
     public static IReadOnlyList<string> ParseTallyIni(string content)
     {
         var paths = new List<string>();
