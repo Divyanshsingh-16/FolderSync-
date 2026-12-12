@@ -132,11 +132,10 @@ public sealed class FolderSyncApiClient
         return payload.Data ?? throw new ApiException("invalid_response", "The API did not return a job.", 502);
     }
 
-    public async Task<BackupJobDto> GetJobAsync(string jobUuid, CancellationToken ct)
+    public async Task<JobResponse> GetJobAsync(string jobUuid, CancellationToken ct)
     {
         var response = await GetAsync($"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}", ct);
-        var payload = await ReadAsync<JobResponse>(response, ct);
-        return payload.Data ?? throw new ApiException("invalid_response", "The API did not return a job.", 502);
+        return await ReadAsync<JobResponse>(response, ct);
     }
 
     public async Task<IReadOnlyList<string>> CheckMissingChunksAsync(string jobUuid, IEnumerable<string> hashes, CancellationToken ct)
@@ -168,7 +167,18 @@ public sealed class FolderSyncApiClient
         request.Headers.TryAddWithoutValidation("X-Chunk-Plain-Sha256", sha256);
         request.Content = new ByteArrayContent(compressed);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        await SendAsync(request, ct);
+        await SendNoContentAsync(request, ct);
+    }
+
+    public async Task UploadManifestAsync(
+        string jobUuid,
+        IReadOnlyList<ManifestFileDto> files,
+        CancellationToken ct)
+    {
+        await PostNoContentAsync(
+            $"{_apiPrefix}/backup-jobs/{Uri.EscapeDataString(jobUuid)}/manifest",
+            new { files },
+            ct);
     }
 
     public async Task UploadFileAsync(

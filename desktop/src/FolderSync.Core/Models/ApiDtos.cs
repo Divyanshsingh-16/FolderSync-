@@ -80,8 +80,25 @@ public sealed record BackupJobDto(
     [property: JsonPropertyName("expires_at")] DateTimeOffset? ExpiresAt,
     [property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt);
 
+public sealed record JobLimitsDto(
+    [property: JsonPropertyName("max_chunk_bytes")] int MaxChunkBytes,
+    [property: JsonPropertyName("max_manifest_bytes")] int MaxManifestBytes,
+    [property: JsonPropertyName("check_batch_size")] int CheckBatchSize);
+
 public sealed record JobResponse(
-    [property: JsonPropertyName("data")] BackupJobDto? Data);
+    [property: JsonPropertyName("data")] BackupJobDto? Data,
+    [property: JsonPropertyName("limits")] JobLimitsDto? Limits);
+
+public sealed record ManifestChunkDto(
+    [property: JsonPropertyName("sha256")] string Sha256,
+    [property: JsonPropertyName("size")] int Size);
+
+public sealed record ManifestFileDto(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("sha256")] string Sha256,
+    [property: JsonPropertyName("size")] long Size,
+    [property: JsonPropertyName("modified_at")] string? ModifiedAt,
+    [property: JsonPropertyName("chunks")] IReadOnlyList<ManifestChunkDto> Chunks);
 
 public sealed record JobListResponse(
     [property: JsonPropertyName("data")] List<BackupJobDto>? Data);

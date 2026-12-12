@@ -72,6 +72,63 @@ public class FolderSyncApiClientAuthTest
     }
 
     [Fact]
+    public async Task UploadChunkAsync_SendsHashHeadersAndDisposesResponse()
+    {
+        var content = new TrackingContent("{\"stored\":true}");
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        var client = CreateClient(handler);
+        client.SetToken("device-token");
+        var compressed = new byte[] { 1, 2, 3 };
+        var hash = new string('a', 64);
+
+        await client.UploadChunkAsync("job-uuid", hash, compressed, 17, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Put, handler.Method);
+        Assert.Equal("/api/v1/backup-jobs/job-uuid/chunks/" + hash, handler.Path);
+        Assert.Equal("Bearer device-token", handler.Authorization);
+        Assert.Equal("17", handler.ChunkPlainSize);
+        Assert.Equal(hash, handler.ChunkPlainSha256);
+        Assert.True(content.Disposed);
+    }
+
+    [Fact]
+    public async Task UploadManifestAsync_PostsClientChunkManifest()
+    {
+        var handler = new RecordingHandler(_ => Json("{\"files\":[]}"));
+        var client = CreateClient(handler);
+        client.SetToken("device-token");
+        var hash = new string('b', 64);
+        var files = new[]
+        {
+            new FolderSync.Core.Models.ManifestFileDto(
+                "company/ledger.dat", new string('c', 64), 10, "2026-01-01T00:00:00Z",
+                new[] { new FolderSync.Core.Models.ManifestChunkDto(hash, 10) }),
+        };
+
+        await client.UploadManifestAsync("job-uuid", files, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal("/api/v1/backup-jobs/job-uuid/manifest", handler.Path);
+        Assert.Contains("\"path\":\"company/ledger.dat\"", handler.Body);
+        Assert.Contains("\"modified_at\":\"2026-01-01T00:00:00Z\"", handler.Body);
+        Assert.Contains(hash, handler.Body);
+    }
+
+    [Fact]
+    public async Task ReadAsync_DisposesSuccessfulResponse()
+    {
+        var content = new TrackingContent("{\"data\":{\"uuid\":\"job-uuid\"},\"limits\":{\"max_chunk_bytes\":1048576}}");
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        var client = CreateClient(handler);
+
+        var job = await client.GetJobAsync("job-uuid", CancellationToken.None);
+
+        Assert.Equal("job-uuid", job.Data?.Uuid);
+        Assert.Equal(1048576, job.Limits?.MaxChunkBytes);
+        Assert.True(content.Disposed);
+    }
+
+    [Fact]
     public async Task CheckMissingChunksAsync_BatchesAtMostFiveHundredHashes()
     {
         var requests = 0;
@@ -111,6 +168,8 @@ public class FolderSyncApiClientAuthTest
         public string? Body { get; private set; }
         public string? Authorization { get; private set; }
         public string? LastAuthorization { get; private set; }
+        public string? ChunkPlainSize { get; private set; }
+        public string? ChunkPlainSha256 { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -119,7 +178,27 @@ public class FolderSyncApiClientAuthTest
             Body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
             Authorization = request.Headers.Authorization?.ToString();
             LastAuthorization = Authorization;
+            ChunkPlainSize = ReadHeader(request, "X-Chunk-Plain-Size");
+            ChunkPlainSha256 = ReadHeader(request, "X-Chunk-Plain-Sha256");
             return Task.FromResult(responder(request));
+        }
+
+        private static string? ReadHeader(HttpRequestMessage request, string name) =>
+            request.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
+    }
+
+    private sealed class TrackingContent(string json) : StringContent(json, Encoding.UTF8, "application/json")
+    {
+        public bool Disposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Disposed = true;
+            }
+
+            base.Dispose(disposing);
         }
     }
 }
