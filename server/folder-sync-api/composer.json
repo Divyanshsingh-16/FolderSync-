@@ -7,6 +7,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3",
+        "ext-zstd": "*",
         "laravel/framework": "^13.17",
         "laravel/horizon": "^5.52",
         "laravel/sanctum": "^4.0",

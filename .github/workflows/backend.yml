@@ -49,8 +49,15 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: pdo_mysql, mbstring, bcmath, pcntl
+          extensions: pdo_mysql, mbstring, bcmath, pcntl, zstd-0.19.1
           coverage: none
+        env:
+          fail-fast: true
+
+      - name: Verify Zstandard runtime
+        run: |
+          php -m | grep -ix zstd
+          php --ri zstd | grep -E 'Extension version|Zstd library'
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
