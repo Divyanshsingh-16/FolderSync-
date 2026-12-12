@@ -1,0 +1,37 @@
+# Git metadata and CI
+.git
+.github
+
+# Dependencies are installed inside the image
+**/node_modules
+**/vendor
+
+# Secrets and local environment overrides are never sent to the build context
+**/.env
+**/.env.*
+!**/.env.example
+web/.env.local
+
+# Generated frontend / backend assets (rebuilt in the image)
+web/dist
+web/coverage
+server/folder-sync-api/public/build
+server/folder-sync-api/public/hot
+
+# Runtime state, logs and compiled caches
+server/folder-sync-api/storage/logs/*
+server/folder-sync-api/storage/framework/cache/data/*
+server/folder-sync-api/storage/framework/sessions/*
+server/folder-sync-api/storage/framework/views/*
+server/folder-sync-api/bootstrap/cache/*.php
+
+# Source that the deployed image does not need
+desktop
+installer
+infra
+docs
+!docs/deployment/ethiodeploy/Dockerfile
+**/tests
+**/.phpunit.result.cache
+**/*.log
+**/.DS_Store
