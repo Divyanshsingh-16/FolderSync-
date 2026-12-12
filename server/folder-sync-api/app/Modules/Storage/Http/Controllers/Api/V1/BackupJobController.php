@@ -3,12 +3,14 @@
 namespace App\Modules\Storage\Http\Controllers\Api\V1;
 
 use App\Modules\Devices\Models\Device;
+use App\Modules\Folders\Support\RelativePath;
 use App\Modules\Storage\Chunking\ChunkerFactory;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Enums\BackupJobStatus;
 use App\Modules\Storage\Exceptions\StorageException;
 use App\Modules\Storage\Http\Requests\ChunkCheckRequest;
 use App\Modules\Storage\Http\Requests\StoreBackupJobRequest;
+use App\Modules\Storage\Http\Requests\StoreBackupManifestRequest;
 use App\Modules\Storage\Http\Resources\BackupJobResource;
 use App\Modules\Storage\Http\Resources\BackupSnapshotResource;
 use App\Modules\Storage\Models\BackupEvent;
@@ -16,12 +18,12 @@ use App\Modules\Storage\Models\BackupJob;
 use App\Modules\Storage\Models\StorageChunk;
 use App\Modules\Storage\Services\ChunkStore;
 use App\Modules\Storage\Services\SnapshotService;
+use App\Modules\Storage\Support\ZstdCodec;
 use App\Modules\Tenancy\Services\ActiveTenantResolver;
 use App\Support\Http\ProblemDetails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Gate;
 
 final class BackupJobController
 {
@@ -41,6 +43,7 @@ final class BackupJobController
         }
 
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $data = $request->validated();
         $fingerprint = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
 
@@ -84,6 +87,7 @@ final class BackupJobController
     public function show(Request $request, string $jobUuid): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $job = $this->findJob($tenant->id, $jobUuid)->load('events');
 
         return response()->json([
@@ -99,6 +103,7 @@ final class BackupJobController
     public function checkChunks(ChunkCheckRequest $request, string $jobUuid): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $job = $this->findJob($tenant->id, $jobUuid);
         $this->ensureOpen($job);
 
@@ -134,6 +139,12 @@ final class BackupJobController
             ]);
 
             return ProblemDetails::make($request, $exception->getCode() ?: 422, $exception->errorCode, 'Chunk rejected', $exception->getMessage());
+        } finally {
+            if (is_resource($input)) {
+                fclose($input);
+            }
+
+            unlink($temporary);
         }
 
         if ($job->status === BackupJobStatus::Open) {

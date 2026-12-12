@@ -11,6 +11,7 @@ use App\Modules\Tenancy\Services\ActiveTenantResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class SnapshotController
@@ -53,6 +54,7 @@ final class SnapshotController
     public function files(Request $request, string $snapshotUuid): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('restoreData', $tenant);
         $snapshot = $this->snapshot($tenant->id, $snapshotUuid);
 
         return BackupFileResource::collection($snapshot->files()->orderBy('path')->get())->response();
@@ -61,6 +63,7 @@ final class SnapshotController
     public function download(Request $request, string $snapshotUuid, int $fileId): StreamedResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('restoreData', $tenant);
         $snapshot = $this->snapshot($tenant->id, $snapshotUuid);
         $file = BackupFile::where('tenant_id', $tenant->id)
             ->where('snapshot_id', $snapshot->id)
@@ -102,6 +105,7 @@ final class SnapshotController
     public function chunk(Request $request, string $snapshotUuid, string $sha256): Response
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('restoreData', $tenant);
         $snapshot = $this->snapshot($tenant->id, $snapshotUuid);
 
         return response(
