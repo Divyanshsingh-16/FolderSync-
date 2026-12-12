@@ -47,6 +47,17 @@ export function Field({ label, ...props }: FieldProps) {
   )
 }
 
+export function FormErrors({ fields }: { fields?: Record<string, string[]> }) {
+  if (!fields || Object.keys(fields).length === 0) return null
+  return (
+    <div className="rounded-md bg-red-50 p-3 text-xs text-danger" role="alert">
+      {Object.entries(fields).map(([field, messages]) => (
+        <p key={field}><span className="font-medium">{field}:</span> {messages.join(' ')}</p>
+      ))}
+    </div>
+  )
+}
+
 export function Badge({ status }: { status: string }) {
   const tone = statusTone(status)
   const tones = {

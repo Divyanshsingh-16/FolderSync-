@@ -88,6 +88,52 @@ describe('api client', () => {
       .rejects.toMatchObject({ status: 422, code: 'validation_failed', message: 'Invalid input.' } satisfies Partial<ApiError>)
   })
 
+  it('lists snapshot files and sends file-scoped restore payloads', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ data: [{ id: 7, path: 'company/ledger.dat', chunks: [] }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify({ data: { uuid: 'restore-1', status: 'pending' } }),
+      })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const files = await api.snapshotFiles('snap-1')
+    await api.createRestore({
+      snapshot_uuid: 'snap-1',
+      mode: 'alternate',
+      target_path: 'C:\\Restore',
+      file_ids: [7],
+      tally_closed_attested: false,
+      warn_acknowledged: true,
+    })
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/v1/snapshots/snap-1/files')
+    expect(files.data[0].path).toBe('company/ledger.dat')
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/api/v1/tally/restores')
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toContain('"file_ids":[7]')
+  })
+
+  it('posts conflict resolutions with the expected values', async () => {
+    document.cookie = 'XSRF-TOKEN=test%20token; path=/'
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ data: { uuid: 'conflict-1', resolution: 'keep_local' } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await api.resolveConflict('folder-1', 'conflict-1', 'keep_local')
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/v1/folders/folder-1/conflicts/conflict-1/resolve')
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('keep_local')
+  })
+
   it('uses the documented local API port when no base URL is configured', async () => {
     document.cookie = 'XSRF-TOKEN=test%20token; path=/'
     vi.stubEnv('VITE_API_BASE_URL', '')

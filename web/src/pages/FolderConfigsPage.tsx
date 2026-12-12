@@ -122,7 +122,7 @@ export function FolderConfigsPage() {
             <tr key={folder.uuid}>
               <td className="py-2 pr-4">{folder.name}</td>
               <td className="py-2 pr-4">{folder.mode}</td>
-              <td className="py-2 pr-4 text-xs text-muted">{folder.uuid.slice(0, 8)}</td>
+              <td className="py-2 pr-4 text-xs text-muted">{folder.path}</td>
               <td className="py-2 pr-4">{folder.cron_expression ?? 'Manual'}</td>
               <td className="py-2 pr-4"><Badge status={folder.enabled ? 'active' : 'paused'} /></td>
               <td className="py-2">

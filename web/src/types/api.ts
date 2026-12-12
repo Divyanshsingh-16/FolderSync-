@@ -50,6 +50,7 @@ export interface Subscription {
 export interface FolderConfig {
   uuid: string
   name: string
+  path: string
   device_uuid: string | null
   mode: 'backup' | 'sync'
   include_rules: string[]
@@ -65,9 +66,14 @@ export interface FolderConfig {
 
 export interface FolderSyncConflict {
   uuid: string
+  folder_uuid?: string
+  folder_name?: string
+  folder_path?: string
   relative_path: string
   local_sha256: string | null
   remote_sha256: string | null
+  local_modified_at: string | null
+  remote_modified_at: string | null
   resolution: string | null
   resolved_at: string | null
   created_at: string
@@ -82,6 +88,30 @@ export interface BackupSchedule {
   next_run_at: string | null
   last_run_at: string | null
   device_uuid: string | null
+}
+
+export interface FolderSyncRun {
+  uuid: string
+  folder_uuid?: string
+  status: string
+  plan: Record<string, unknown> | null
+  uploaded_files: number
+  downloaded_files: number
+  conflicts_count: number
+  error_code: string | null
+  started_at: string | null
+  completed_at: string | null
+  created_at: string
+}
+
+export interface SnapshotFile {
+  id: number
+  path: string
+  entry_type: string
+  size_bytes: number
+  file_sha256: string | null
+  chunk_count: number
+  chunks: Array<{ sha256: string; size: number }>
 }
 
 export interface RestoreDownloadToken {
@@ -137,6 +167,7 @@ export interface Restore {
   snapshot_uuid: string | null
   mode: string
   target_path: string
+  file_ids: number[] | null
   status: string
   verification_result: string
   original_preserved: boolean
@@ -169,6 +200,18 @@ export interface Checkout {
   amount: number
   currency: string
   public_key: string
+  checkout_url: string | null
+}
+
+export interface RetentionPolicy {
+  id: number
+  tenant_id: number
+  tenant?: { name?: string }
+  tally_company_id: number | null
+  daily_count: number
+  weekly_count: number
+  monthly_count: number
+  max_age_days: number
 }
 
 export interface Paginated<T> {

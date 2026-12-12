@@ -10,6 +10,7 @@ import type {
   DiskMetrics,
   Paginated,
   PaymentStatistics,
+  RetentionPolicy,
   ReplicationMetrics,
   BackupJob,
   BillingEvent,
@@ -18,11 +19,13 @@ import type {
   Device,
   FolderConfig,
   FolderSyncConflict,
+  FolderSyncRun,
   Payment,
   Plan,
   Restore,
   RestoreDownloadToken,
   Snapshot,
+  SnapshotFile,
   Subscription,
   TallyCompany,
   User,
@@ -113,6 +116,37 @@ export const api = {
 
   logout: () => request<Record<string, never>>('/api/v1/auth/logout', { method: 'POST', body: '{}' }),
 
+  forgotPassword: (email: string) =>
+    request<{ status?: string; message?: string }>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (payload: {
+    token: string
+    email: string
+    password: string
+    password_confirmation: string
+  }) => request<{ status?: string; message?: string }>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+
+  verifyEmail: (id: string, hash: string) =>
+    request<Record<string, unknown>>(`/api/v1/auth/email/verify/${encodeURIComponent(id)}/${encodeURIComponent(hash)}`),
+
+  resendVerification: () =>
+    request<Record<string, unknown>>('/api/v1/auth/email/verification-notification', { method: 'POST', body: '{}' }),
+
+  acceptInvitation: (token: string) =>
+    request<Record<string, unknown>>(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, {
+      method: 'POST',
+      body: '{}',
+    }),
+
+  createTenant: (name: string) =>
+    request<Record<string, unknown>>('/api/v1/tenants', { method: 'POST', body: JSON.stringify({ name }) }),
+
   updateProfile: (payload: { name?: string; email?: string }) =>
     request<ApiItem<User>>('/api/v1/auth/me', { method: 'PATCH', body: JSON.stringify(payload) }),
 
@@ -132,12 +166,19 @@ export const api = {
 
   snapshots: () => request<ApiList<Snapshot>>('/api/v1/snapshots'),
 
+  snapshotFiles: (uuid: string) =>
+    request<ApiList<SnapshotFile>>(`/api/v1/snapshots/${encodeURIComponent(uuid)}/files`),
+
   restores: () => request<ApiList<Restore>>('/api/v1/tally/restores'),
+
+  restore: (uuid: string) =>
+    request<ApiItem<Restore>>(`/api/v1/tally/restores/${encodeURIComponent(uuid)}`),
 
   createRestore: (payload: {
     snapshot_uuid: string
     mode: string
     target_path: string
+    file_ids?: number[]
     tally_closed_attested: boolean
     warn_acknowledged: boolean
   }) => request<ApiItem<Restore>>('/api/v1/tally/restores', { method: 'POST', body: JSON.stringify(payload) }),
@@ -194,7 +235,13 @@ export const api = {
         .map(([key, value]) => [key, String(value)]),
     ).toString()}`),
 
-  adminRetention: () => request<ApiList<Record<string, unknown>>>('/api/v1/admin/retention-policies'),
+  adminRetention: () => request<ApiList<RetentionPolicy>>('/api/v1/admin/retention-policies'),
+
+  adminUpdateRetention: (id: number, payload: Record<string, number>) =>
+    request<{ data: Record<string, unknown> }>(`/api/v1/admin/retention-policies/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 
   adminPaymentStatistics: () => request<ApiItem<PaymentStatistics>>('/api/v1/admin/payment-statistics'),
 
@@ -225,7 +272,7 @@ export const api = {
 
   folderConflicts: (uuid: string) => request<ApiList<FolderSyncConflict>>(`/api/v1/folders/${uuid}/conflicts`),
 
-  folderSyncRuns: (uuid: string) => request<ApiList<Record<string, unknown>>>(`/api/v1/folders/${uuid}/sync-runs`),
+  folderSyncRuns: (uuid: string) => request<ApiList<FolderSyncRun>>(`/api/v1/folders/${uuid}/sync-runs`),
 
   resolveConflict: (folderUuid: string, conflictUuid: string, resolution: string) =>
     request<ApiItem<FolderSyncConflict>>(

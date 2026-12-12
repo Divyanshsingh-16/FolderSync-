@@ -1,35 +1,65 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApi } from '../hooks/useApi'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
-import type { Restore, Snapshot } from '../types/api'
-import { Badge, Button, Card, ErrorState, Field, LoadingState, PageHeader, Table } from '../components/ui'
+import type { SnapshotFile } from '../types/api'
+import { Badge, Button, Card, ErrorState, Field, FormErrors, LoadingState, PageHeader, Table } from '../components/ui'
 
 export function RestoresPage() {
-  const state = useApi<{ restores: Restore[]; snapshots: Snapshot[] }>(async () => {
+  const state = useApi(async () => {
     const [restores, snapshots] = await Promise.all([api.restores(), api.snapshots()])
     return { restores: restores.data, snapshots: snapshots.data }
   }, [])
   const [snapshotUuid, setSnapshotUuid] = useState('')
+  const [files, setFiles] = useState<SnapshotFile[]>([])
+  const [selected, setSelected] = useState<number[]>([])
   const [targetPath, setTargetPath] = useState('')
   const [mode, setMode] = useState('alternate')
   const [closed, setClosed] = useState(false)
   const [warned, setWarned] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fields, setFields] = useState<Record<string, string[]> | undefined>()
   const [busy, setBusy] = useState(false)
-  const [fileId, setFileId] = useState('')
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
+  const [downloadRestore, setDownloadRestore] = useState('')
+  const [downloadFiles, setDownloadFiles] = useState<SnapshotFile[]>([])
+
+  const pending = state.data?.restores.some((restore) => ['pending', 'preparing'].includes(restore.status)) ?? false
+  const reload = state.reload
+
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setInterval(() => reload(), 8000)
+    return () => window.clearInterval(timer)
+  }, [pending, reload])
+
+  async function loadFiles(uuid: string) {
+    setSnapshotUuid(uuid)
+    setSelected([])
+    setFiles([])
+    if (!uuid) return
+    try {
+      setFiles((await api.snapshotFiles(uuid)).data)
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Unable to load snapshot files.')
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setBusy(true)
     setError(null)
+    setFields(undefined)
+    if (!snapshotUuid || !targetPath) return
+    if (mode === 'original' && !window.confirm('This replaces files in the original location. Continue?')) return
+
+    setBusy(true)
     try {
       await api.createRestore({
         snapshot_uuid: snapshotUuid,
         mode,
         target_path: targetPath,
+        file_ids: selected.length > 0 ? selected : undefined,
         tally_closed_attested: closed,
         warn_acknowledged: warned,
       })
@@ -37,23 +67,34 @@ export function RestoresPage() {
       setWarned(false)
       state.reload()
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : 'Unable to create the restore.')
+      if (reason instanceof ApiError) {
+        setError(reason.message)
+        setFields(reason.fields)
+      } else {
+        setError('Unable to create the restore.')
+      }
     } finally {
       setBusy(false)
     }
   }
 
-  async function requestDownload(restoreUuid: string) {
-    const id = Number(fileId)
-    if (!Number.isInteger(id) || id <= 0) {
-      setError('Enter a valid numeric file ID from the snapshot file list.')
-      return
+  async function openDownload(restoreUuid: string, snapshot: string | null) {
+    setDownloadRestore(restoreUuid)
+    setDownloadFiles([])
+    setDownloadUrl(null)
+    if (!snapshot) return
+    try {
+      setDownloadFiles((await api.snapshotFiles(snapshot)).data)
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Unable to load snapshot files.')
     }
+  }
+
+  async function requestDownload(fileId: number) {
     setBusy(true)
     setError(null)
-    setDownloadUrl(null)
     try {
-      const response = await api.restoreDownloadToken(restoreUuid, id)
+      const response = await api.restoreDownloadToken(downloadRestore, fileId)
       setDownloadUrl(response.data.url)
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'Unable to create a download link.')
@@ -67,15 +108,8 @@ export function RestoresPage() {
 
   return (
     <>
-      <PageHeader title="Restore management" description="Restores are hash-verified and never overwrite the original without your confirmation." />
+      <PageHeader title="Restore management" description="Browse snapshots, select files and restore with hash verification." />
       {error ? <div className="mb-4"><ErrorState message={error} /></div> : null}
-      {downloadUrl ? (
-        <Card className="mb-6">
-          <h2 className="mb-2 text-base font-semibold">Single-use download link</h2>
-          <p className="mb-2 break-all text-xs text-muted">{downloadUrl}</p>
-          <a href={downloadUrl} className="text-brand underline">Download verified file</a>
-        </Card>
-      ) : null}
 
       <Card className="mb-6">
         <h2 className="mb-4 text-base font-semibold">Start a restore</h2>
@@ -84,18 +118,19 @@ export function RestoresPage() {
             <span className="mb-1 block text-sm font-medium">Snapshot</span>
             <select
               value={snapshotUuid}
-              onChange={(event) => setSnapshotUuid(event.target.value)}
+              onChange={(event) => void loadFiles(event.target.value)}
               className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
               required
             >
               <option value="">Select a snapshot</option>
               {state.data.snapshots.map((snapshot) => (
-                <option key={snapshot.uuid} value={snapshot.uuid}>{snapshot.uuid.slice(0, 8)} · {formatDate(snapshot.created_at)}</option>
+                <option key={snapshot.uuid} value={snapshot.uuid}>
+                  {snapshot.uuid.slice(0, 8)} · {formatDate(snapshot.created_at)}
+                </option>
               ))}
             </select>
           </label>
           <Field label="Target folder" value={targetPath} onChange={(event) => setTargetPath(event.target.value)} required />
-          <Field label="File ID for download (optional)" type="number" value={fileId} onChange={(event) => setFileId(event.target.value)} />
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Mode</span>
             <select value={mode} onChange={(event) => setMode(event.target.value)} className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm">
@@ -114,30 +149,73 @@ export function RestoresPage() {
             </label>
           </div>
           <div className="md:col-span-2">
-            <Button type="submit" disabled={busy || state.data.snapshots.length === 0}>{busy ? 'Creating…' : 'Create restore'}</Button>
+            <h3 className="mb-2 text-sm font-medium">Files to restore</h3>
+            {files.length === 0 ? (
+              <p className="text-sm text-muted">{snapshotUuid ? 'Select files, or restore the entire snapshot.' : 'Select a snapshot first.'}</p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto rounded-md border border-line p-2">
+                {files.map((file) => (
+                  <label key={file.id} className="flex items-center gap-2 py-1 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(file.id)}
+                      onChange={(event) => setSelected(event.target.checked
+                        ? [...selected, file.id]
+                        : selected.filter((id) => id !== file.id))}
+                    />
+                    <span className="truncate">{file.path}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="mt-1 text-xs text-muted">No selection restores the complete snapshot.</p>
+          </div>
+          <div className="md:col-span-2 space-y-2">
+            <FormErrors fields={fields} />
+            <Button type="submit" disabled={busy || state.data.snapshots.length === 0}>
+              {busy ? 'Creating…' : selected.length > 0 ? `Restore ${selected.length} file(s)` : 'Restore complete snapshot'}
+            </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="mb-6">
+        <h2 className="mb-4 text-base font-semibold">Download a verified file</h2>
+        {downloadFiles.length === 0 ? (
+          <p className="text-sm text-muted">Choose a restore below, then select a file to download.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {downloadFiles.map((file) => (
+              <Button key={file.id} variant="secondary" disabled={busy} onClick={() => void requestDownload(file.id)}>
+                {file.path}
+              </Button>
+            ))}
+          </div>
+        )}
+        {downloadUrl ? <a href={downloadUrl} className="mt-3 block break-all text-sm text-brand underline">Single-use download link</a> : null}
       </Card>
 
       <Card>
         <h2 className="mb-4 text-base font-semibold">Restore history</h2>
         {state.data.restores.length === 0 ? <p className="text-sm text-muted">No restores have been requested.</p> : (
-          <Table headings={['Snapshot', 'Mode', 'Target', 'Status', 'Verification', 'Original preserved', 'Completed', '']}>
-            {state.data.restores.map((restore) => (
-              <tr key={restore.uuid}>
-                <td className="py-2 pr-4 font-mono text-xs">{restore.snapshot_uuid?.slice(0, 8) ?? '—'}</td>
-                <td className="py-2 pr-4">{restore.mode}</td>
-                <td className="py-2 pr-4">{restore.target_path}</td>
-                <td className="py-2 pr-4"><Badge status={restore.status} /></td>
-                <td className="py-2 pr-4">{restore.verification_result}</td>
-                <td className="py-2 pr-4">{restore.original_preserved ? 'Yes' : 'No'}</td>
-                <td className="py-2">{formatDate(restore.completed_at)}</td>
-                <td className="py-2">
-                  <Button variant="secondary" disabled={busy} onClick={() => void requestDownload(restore.uuid)}>Get download link</Button>
-                </td>
-              </tr>
-            ))}
-          </Table>
+          <div className="overflow-x-auto">
+            <Table headings={['Snapshot', 'Mode', 'Files', 'Target', 'Status', 'Verification', 'Completed', '']}>
+              {state.data.restores.map((restore) => (
+                <tr key={restore.uuid}>
+                  <td className="py-2 pr-4 font-mono text-xs">{restore.snapshot_uuid?.slice(0, 8) ?? '—'}</td>
+                  <td className="py-2 pr-4">{restore.mode}</td>
+                  <td className="py-2 pr-4">{restore.file_ids?.length ?? 'All'}</td>
+                  <td className="py-2 pr-4">{restore.target_path}</td>
+                  <td className="py-2 pr-4"><Badge status={restore.status} /></td>
+                  <td className="py-2 pr-4">{restore.verification_result}</td>
+                  <td className="py-2">{formatDate(restore.completed_at)}</td>
+                  <td className="py-2">
+                    <Button variant="secondary" disabled={busy} onClick={() => void openDownload(restore.uuid, restore.snapshot_uuid)}>Files</Button>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
         )}
       </Card>
     </>

@@ -40,6 +40,8 @@ export function LoginPage() {
         </form>
         <p className="mt-4 text-sm text-muted">
           New here? <Link className="text-brand underline" to="/register">Create an account</Link>
+          <span className="mx-2">·</span>
+          <Link className="text-brand underline" to="/forgot-password">Forgot password?</Link>
         </p>
       </Card>
     </div>
