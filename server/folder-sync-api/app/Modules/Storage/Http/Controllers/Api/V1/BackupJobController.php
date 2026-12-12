@@ -119,6 +119,7 @@ final class BackupJobController
     public function uploadChunk(Request $request, string $jobUuid, string $sha256): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $job = $this->findJob($tenant->id, $jobUuid);
         $this->ensureOpen($job);
 

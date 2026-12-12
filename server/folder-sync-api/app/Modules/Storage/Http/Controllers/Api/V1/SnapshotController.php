@@ -71,6 +71,7 @@ final class SnapshotController
 
         $restored = $this->restore->restoreFile($snapshot, $file);
         $name = basename($file->path) ?: 'restored-file';
+        $safeName = preg_replace('/[^\w.\- ]+/u', '_', $name) ?: 'restored-file';
 
         return response()->stream(function () use ($restored): void {
             $handle = fopen($restored['path'], 'rb');
@@ -96,7 +97,7 @@ final class SnapshotController
             }
         }, 200, [
             'Content-Type' => 'application/octet-stream',
-            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+            'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
             'Content-Length' => $restored['size'],
             'X-Restored-Sha256' => $restored['sha256'],
         ]);
