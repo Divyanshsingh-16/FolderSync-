@@ -20,6 +20,7 @@ try
 
     var section = builder.Configuration.GetSection(WorkerOptions.SectionName);
     var workerOptions = section.Get<WorkerOptions>() ?? new WorkerOptions();
+    workerOptions.Validate();
     builder.Services.AddSingleton(workerOptions);
     builder.Services.Configure<WorkerOptions>(section);
 
@@ -44,6 +45,7 @@ try
 catch (Exception exception)
 {
     Log.Fatal(exception, "FolderSyncWorker failed to start");
+    Environment.ExitCode = 1;
 }
 finally
 {

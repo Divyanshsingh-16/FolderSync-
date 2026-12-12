@@ -27,4 +27,34 @@ public sealed class WorkerOptions
     public int[] RetryBackoffSeconds { get; set; } = [5, 20, 60, 180, 600];
 
     public int StabilityCheckMilliseconds { get; set; } = 1500;
+
+    /// <summary>
+    /// Rejects invalid intervals before they reach Task.Delay/HttpClient.Timeout,
+    /// where a negative value would crash the worker outside the retry filters.
+    /// </summary>
+    public void Validate()
+    {
+        RequirePositive(PollIntervalSeconds, nameof(PollIntervalSeconds));
+        RequirePositive(ReconcileIntervalMinutes, nameof(ReconcileIntervalMinutes));
+        RequirePositive(UploadTimeoutSeconds, nameof(UploadTimeoutSeconds));
+        RequirePositive(StabilityCheckMilliseconds, nameof(StabilityCheckMilliseconds));
+
+        if (RetryBackoffSeconds is null || RetryBackoffSeconds.Length == 0)
+        {
+            throw new ArgumentException("At least one retry backoff is required.", nameof(RetryBackoffSeconds));
+        }
+
+        foreach (var delay in RetryBackoffSeconds)
+        {
+            RequirePositive(delay, nameof(RetryBackoffSeconds));
+        }
+    }
+
+    private static void RequirePositive(int value, string name)
+    {
+        if (value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(name, value, "Configuration values must be positive.");
+        }
+    }
 }
