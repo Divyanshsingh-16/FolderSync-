@@ -1,40 +1,34 @@
-# Development Progress — Final Closure Pass
+# Development Progress — Final Web Test Closure
 
-## Completed in this pass
+## Completed in this session
 
-- **Frontend coverage:** added a shared mock harness and workflow tests for Dashboard, Devices, Restores, Sync Conflicts, Admin Retention, Registration validation, and loading/error states (20 web tests total). Discovered and fixed a genuine dashboard defect: a null subscription caused `TypeError` when rendering subscription/storage stats; stats now degrade safely. Sync Conflicts now renders an explicit empty state when no sync folders exist.
-- **Desktop worker/IPC coverage:** added tests for login payload validation, logout credential clearing, `refresh_restores`, malformed resolve-conflict payloads, and Worker start/stop with cancellation (82 macOS-compatible desktop tests total).
-- **Tally discovery:** added registry-based discovery via `reg.exe` with a platform-independent parser (`ParseRegistryOutput`), guarded to fail safe on non-Windows. Tests cover parser output and non-Windows safety.
-- **Lint cleanup:** removed newly introduced React effect warnings by replacing auto-accept/auto-verify effects with explicit user actions; four pre-existing lint warnings remain.
+- **Remaining web tests:** added `SecondaryPages.test.tsx` (Tally History, Backup Schedules, Payments, Storage, Settings, Admin Customers/Plans/Overview/Audit/Devices/Failed Jobs/Subscriptions) and `RemainingPages.test.tsx` (Plans, Subscription, Folder History, Register success/API failure). Tests verify rendering, loading, empty, error states, payloads and user actions. Web suite: **36 tests / 6 files**.
+- **Backend subscription enforcement:** Tally company creation now respects plan `max_backup_sets`; regression test added.
+- **Desktop security hardening:** RestoreAssembler rejects symlinks in the restore destination; regression test uses a real symlink. Added a test for interrupted restore resume from a persisted partial file with HTTP Range.
+- No new bugs remain from these tests; TypeScript, lint and builds are clean.
 
-## Completed earlier (already committed)
+## Previously completed and committed
 
-Restore workflow with file selection and original paths, scheduled folder backups, sync rename detection, admin retention management, hosted checkout, web account lifecycle and conflict pages, desktop restore/sync/capture/theme support, component and worker tests.
+Restore, backup scheduling, sync rename/conflict handling, admin retention, hosted checkout, account lifecycle, Tally discovery/VSS abstractions, desktop workers/IPC/themes, earlier web and desktop tests.
 
-## Remaining implementation gaps
+## Remaining validation (not implementable on macOS)
 
-1. Component tests for the remaining secondary web pages (Tally history, schedules, payments, storage, settings, all admin pages except retention).
-2. IPC authorization tests for the Windows-only named-pipe ACL path and DPAPI-backed credential flow.
-3. Worker recovery tests for interrupted downloads with real partial files (range logic is tested at API and offset level).
-4. Registry discovery against real TallyPrime/ERP9 installations.
-5. VSS consistency semantics and cleanup on real Windows with elevation.
-6. Live Razorpay/Stripe checkout and webhook validation with real credentials.
+1. Windows service lifecycle, named-pipe ACL with a second user, DPAPI, real VSS, real TallyPrime/ERP9, WPF rendering.
+2. Live Razorpay/Stripe checkout and webhook validation with real credentials.
+3. MySQL 8.4/TiDB compatibility verification.
+4. Registry discovery against installed Tally versions.
 
-## Windows-only requirements
+## External requirements
 
-Windows 10/11 with administrator access, a second standard user for ACL tests, TallyPrime or ERP9 installed with representative company data, and signed service/installer validation. None of this has been validated on macOS.
+Razorpay (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`), Stripe (`STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`), Supabase S3 credentials, Redis and MySQL 8.4/TiDB. None were used or exposed.
 
-## External provider requirements
+## Verification after this session
 
-Razorpay (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`), Stripe (`STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`), Supabase S3 credentials, and a MySQL 8.4/TiDB connection. No production credentials were used or exposed.
-
-## Verification after this pass
-
-- Backend: 204 tests / 952 assertions passed; Pint clean.
-- Web: 20 tests passed; TypeScript clean; production build succeeds; lint 0 errors, 4 pre-existing warnings.
-- Desktop: Release build succeeds; 82 macOS-compatible tests passed; 7 Windows-only tests remain excluded on macOS.
+- Backend: 205 tests / 956 assertions passed; Pint clean.
+- Web: 36 tests passed; TypeScript clean; build succeeds; lint 0 errors, 4 pre-existing warnings.
+- Desktop: Release build succeeds; 84 macOS-compatible tests pass; full suite 85 passed / 7 failed / 92 total — the 7 failures are Windows-only ACL/pipe/path tests.
 - `git diff --check` clean.
 
 ## Estimated remaining effort
 
-Web secondary-page component tests: 6–10 h. Windows validation: 8–12 h. Live external integration validation: 6–10 h. No known macOS-implementable feature work remains.
+Windows validation: 8–12 h. Live external integration validation: 6–10 h. No macOS-implementable feature work remains.
