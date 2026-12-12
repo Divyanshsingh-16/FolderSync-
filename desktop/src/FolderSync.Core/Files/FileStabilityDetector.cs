@@ -29,20 +29,19 @@ public sealed class FileStabilityDetector
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            if (!File.Exists(path))
+            // File.Exists followed by Capture is a TOCTOU race. Observe the
+            // file once and treat any disappearance or access failure as Missing.
+            if (!TryCapture(path, out var before))
             {
                 return StabilityResult.Missing;
             }
 
-            var before = Capture(path);
             await Task.Delay(sampleInterval, ct);
 
-            if (!File.Exists(path))
+            if (!TryCapture(path, out var after))
             {
                 return StabilityResult.Missing;
             }
-
-            var after = Capture(path);
 
             if (before == after)
             {
@@ -51,5 +50,25 @@ public sealed class FileStabilityDetector
         }
 
         return StabilityResult.Changed;
+    }
+
+    private bool TryCapture(string path, out FileFingerprint fingerprint)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                fingerprint = new FileFingerprint(0, DateTimeOffset.MinValue);
+                return false;
+            }
+
+            fingerprint = Capture(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            fingerprint = new FileFingerprint(0, DateTimeOffset.MinValue);
+            return false;
+        }
     }
 }

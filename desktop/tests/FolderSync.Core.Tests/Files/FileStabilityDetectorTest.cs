@@ -90,6 +90,33 @@ public class FileStabilityDetectorTest
     }
 
     [Fact]
+    public async Task WaitUntilStableAsync_ReturnsMissingWhenFileDisappearsDuringSampling()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, "tally data");
+            var detector = new FileStabilityDetector();
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(50);
+                File.Delete(path);
+            });
+
+            var result = await detector.WaitUntilStableAsync(path, TimeSpan.FromMilliseconds(300), CancellationToken.None);
+
+            Assert.Equal(StabilityResult.Missing, result);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public async Task WaitUntilStableAsync_ReturnsMissingForDeletedFile()
     {
         var detector = new FileStabilityDetector();
