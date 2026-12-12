@@ -69,7 +69,6 @@ public sealed partial class LoginViewModel : ViewModelBase
 
             _api.SetToken(registration.Token);
             var userName = bootstrap.User?.Name ?? Email;
-            _state.SetCredentials(registration.Token, userName, deviceUuid);
 
             // Hand the device token to the service through the secured pipe.
             // No password is transmitted over IPC.
@@ -87,6 +86,9 @@ public sealed partial class LoginViewModel : ViewModelBase
                 throw new InvalidOperationException(response.Error ?? "The background service rejected the login.");
             }
 
+            // Persist credentials only after the worker has accepted the handoff,
+            // otherwise the UI can appear authenticated while the worker has no token.
+            _state.SetCredentials(registration.Token, userName, deviceUuid);
             _navigation.NavigateTo<DashboardPage>();
         }
         catch (Exception exception)
