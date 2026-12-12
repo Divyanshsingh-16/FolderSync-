@@ -200,6 +200,16 @@ final class FolderSyncService
      */
     public function completeRun(FolderSyncRun $run, array $uploaded = [], array $downloaded = []): void
     {
+        abort_unless(
+            in_array($run->status, [SyncRunStatus::Running, SyncRunStatus::ConflictsFound], true),
+            409,
+            'This sync run cannot be completed.',
+        );
+
+        if ($run->conflicts()->whereNull('resolution')->exists()) {
+            throw new StorageException('Unresolved conflicts must be handled before completing the run.', 'sync_conflicts_unresolved', 409);
+        }
+
         $plan = $run->plan_json ?? [];
         $manifest = $plan['remote'] ?? [];
         $local = $plan['local'] ?? [];

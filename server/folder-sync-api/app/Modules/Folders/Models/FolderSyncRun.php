@@ -46,6 +46,6 @@ class FolderSyncRun extends Model
 
     public function conflicts(): HasMany
     {
-        return $this->hasMany(FolderSyncConflict::class);
+        return $this->hasMany(FolderSyncConflict::class, 'sync_run_id');
     }
 }

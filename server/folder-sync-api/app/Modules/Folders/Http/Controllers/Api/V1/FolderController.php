@@ -4,6 +4,7 @@ namespace App\Modules\Folders\Http\Controllers\Api\V1;
 
 use App\Modules\Devices\Models\Device;
 use App\Modules\Folders\Enums\ConflictResolution;
+use App\Modules\Folders\Http\Requests\CompleteFolderSyncRequest;
 use App\Modules\Folders\Http\Requests\ResolveConflictRequest;
 use App\Modules\Folders\Http\Requests\StartFolderSyncRequest;
 use App\Modules\Folders\Http\Requests\StoreFolderConfigRequest;
@@ -140,6 +141,25 @@ final class FolderController
         $run = $this->sync->startRun($tenant, $config, $request->validated('files'));
 
         return (new FolderSyncRunResource($run))->response()->setStatusCode(201);
+    }
+
+    public function completeSync(CompleteFolderSyncRequest $request, string $folderUuid, string $runUuid): FolderSyncRunResource
+    {
+        $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
+        $config = $this->config($tenant->id, $folderUuid);
+        $run = FolderSyncRun::where('tenant_id', $tenant->id)
+            ->where('folder_config_id', $config->id)
+            ->where('uuid', $runUuid)
+            ->firstOrFail();
+
+        $this->sync->completeRun(
+            $run,
+            $request->uploadedPaths(),
+            $request->downloadedPaths(),
+        );
+
+        return new FolderSyncRunResource($run->refresh());
     }
 
     public function syncRuns(Request $request, string $folderUuid): JsonResponse

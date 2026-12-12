@@ -16,6 +16,7 @@ use App\Modules\Storage\Models\BackupJob;
 use App\Modules\Storage\Models\BackupSnapshot;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\ApiTestHelpers;
@@ -181,6 +182,97 @@ class FolderBackupTest extends TestCase
         $this->assertSame([], $runModel->plan_json['conflicts']);
     }
 
+    public function test_sync_run_can_be_completed_and_advances_the_baseline(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $run = $this->startSync($config, [self::file('ledger.dat', 'b', 100)])->assertCreated();
+        $model = FolderSyncRun::where('uuid', $run->json('data.uuid'))->firstOrFail();
+
+        $this->postJson('/api/v1/folders/'.$config->uuid.'/sync-runs/'.$model->uuid.'/complete', [
+            'uploaded' => ['ledger.dat'],
+        ])->assertOk()->assertJsonPath('data.status', 'completed');
+
+        $config->refresh();
+        $this->assertArrayHasKey('ledger.dat', $config->last_synced_manifest_json);
+        $this->assertSame(1, $model->fresh()->uploaded_files);
+        $this->assertNotNull($model->fresh()->completed_at);
+    }
+
+    public function test_sync_run_with_unresolved_conflicts_cannot_be_completed(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'b');
+        $this->setBaseline($config, 'a');
+        $run = $this->startSync($config, [self::file('ledger.dat', 'c', 110)])->assertCreated();
+        $model = FolderSyncRun::where('uuid', $run->json('data.uuid'))->firstOrFail();
+
+        $this->postJson('/api/v1/folders/'.$config->uuid.'/sync-runs/'.$model->uuid.'/complete', [])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'sync_conflicts_unresolved');
+    }
+
+    public function test_later_version_resolution_queues_the_newer_local_copy(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'b', now()->subHour());
+        $this->setBaseline($config, 'a');
+        $local = self::file('ledger.dat', 'c', 110);
+        $local['modified_at'] = now()->addHour()->toIso8601String();
+        $run = $this->startSync($config, [$local])->assertCreated();
+        $conflict = FolderSyncConflict::where('folder_config_id', $config->id)->firstOrFail();
+
+        $this->postJson('/api/v1/folders/'.$config->uuid.'/conflicts/'.$conflict->uuid.'/resolve', [
+            'resolution' => 'later_version',
+        ])->assertOk()->assertJsonPath('data.resolution', 'later_version');
+
+        $plan = FolderSyncRun::where('uuid', $run->json('data.uuid'))->firstOrFail()->plan_json;
+        $this->assertSame(['ledger.dat'], $plan['to_upload']);
+        $this->assertSame([], $plan['to_download']);
+        $this->assertSame([], $plan['conflicts']);
+    }
+
+    public function test_later_version_resolution_queues_the_newer_remote_copy(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'b', now()->addHour());
+        $this->setBaseline($config, 'a');
+        $local = self::file('ledger.dat', 'c', 110);
+        $local['modified_at'] = now()->subHour()->toIso8601String();
+        $run = $this->startSync($config, [$local])->assertCreated();
+        $conflict = FolderSyncConflict::where('folder_config_id', $config->id)->firstOrFail();
+
+        $this->postJson('/api/v1/folders/'.$config->uuid.'/conflicts/'.$conflict->uuid.'/resolve', [
+            'resolution' => 'later_version',
+        ])->assertOk();
+
+        $plan = FolderSyncRun::where('uuid', $run->json('data.uuid'))->firstOrFail()->plan_json;
+        $this->assertSame(['ledger.dat'], $plan['to_download']);
+        $this->assertSame([], $plan['to_upload']);
+    }
+
+    public function test_later_version_resolution_is_rejected_when_timestamps_are_missing(): void
+    {
+        [$user, $tenant] = $this->createCustomer();
+        $this->actingAs($user);
+        $config = $this->createFolder($tenant, FolderMode::Sync);
+        $this->createSnapshot($config, 'b');
+        $this->setBaseline($config, 'a');
+        $this->startSync($config, [self::file('ledger.dat', 'c', 110)])->assertCreated();
+        $conflict = FolderSyncConflict::where('folder_config_id', $config->id)->firstOrFail();
+
+        $this->postJson('/api/v1/folders/'.$config->uuid.'/conflicts/'.$conflict->uuid.'/resolve', [
+            'resolution' => 'later_version',
+        ])->assertStatus(422)->assertJsonPath('code', 'later_version_undetermined');
+    }
+
     public function test_interrupted_sync_run_is_recovered_as_failed(): void
     {
         [$user, $tenant] = $this->createCustomer();
@@ -240,6 +332,7 @@ class FolderBackupTest extends TestCase
             'entry_type' => 'file',
             'size_bytes' => 100,
             'file_sha256' => str_repeat($hashChar, 64),
+            'modified_at' => $modifiedAt,
             'chunks_json' => [],
         ]);
     }

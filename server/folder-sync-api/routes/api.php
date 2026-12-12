@@ -73,6 +73,7 @@ Route::prefix('v1')->group(function () {
             Route::post('{folder:uuid}/backups', [FolderController::class, 'backup']);
             Route::get('{folder:uuid}/versions', [FolderController::class, 'versions']);
             Route::post('{folder:uuid}/sync-runs', [FolderController::class, 'startSync']);
+            Route::post('{folder:uuid}/sync-runs/{run:uuid}/complete', [FolderController::class, 'completeSync']);
             Route::get('{folder:uuid}/sync-runs', [FolderController::class, 'syncRuns']);
             Route::get('{folder:uuid}/conflicts', [FolderController::class, 'conflicts']);
             Route::post('{folder:uuid}/conflicts/{conflict:uuid}/resolve', [FolderController::class, 'resolveConflict']);
