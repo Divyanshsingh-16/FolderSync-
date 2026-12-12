@@ -77,10 +77,15 @@ public sealed partial class TallyBackupConfigViewModel : ViewModelBase
                 return;
             }
 
-            var validatedPath = PathValidator.NormalizeAndValidate(DataPath);
-            var deviceUuid = await EnsureDeviceAsync();
+            if (!_state.IsAuthenticated)
+            {
+                ErrorMessage = "Sign in first.";
+                return;
+            }
 
+            var validatedPath = PathValidator.NormalizeAndValidate(DataPath);
             _api.SetToken(_state.Token!);
+            var deviceUuid = await EnsureDeviceAsync();
             var company = await _api.CreateCompanyAsync(
                 CompanyName, deviceUuid, validatedPath, TallyVersion, CaptureMethod, CancellationToken.None);
 

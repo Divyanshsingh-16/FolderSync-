@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FolderSync.App.Services;
 using FolderSync.Core.Files;
 using FolderSync.Core.Http;
 using FolderSync.Core.Ipc;
@@ -14,6 +15,7 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly FolderSyncApiClient _api;
     private readonly IpcClient _ipc;
+    private readonly AppState _state;
 
     [ObservableProperty] private string folderPath = string.Empty;
     [ObservableProperty] private string includeRules = string.Empty;
@@ -23,19 +25,27 @@ public sealed partial class GeneralFolderBackupViewModel : ViewModelBase
     public ObservableCollection<SnapshotDto> Snapshots { get; } = [];
     public ObservableCollection<FolderConfig> ConfiguredFolders { get; } = [];
 
-    public GeneralFolderBackupViewModel(FolderSyncApiClient api, IpcClient ipc)
+    public GeneralFolderBackupViewModel(FolderSyncApiClient api, IpcClient ipc, AppState state)
     {
         _api = api;
         _ipc = ipc;
+        _state = state;
         _ = LoadFoldersAsync();
     }
 
     [RelayCommand]
     private async Task LoadAsync()
     {
+        if (!_state.IsAuthenticated)
+        {
+            ErrorMessage = "Sign in first.";
+            return;
+        }
+
         Begin();
         try
         {
+            _api.SetToken(_state.Token!);
             Snapshots.Clear();
             foreach (var snapshot in await _api.GetSnapshotsAsync(CancellationToken.None))
             {

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FolderSync.App.Services;
 using FolderSync.Core.Files;
 using FolderSync.Core.Http;
 using FolderSync.Core.Models;
@@ -10,6 +11,7 @@ namespace FolderSync.App.ViewModels;
 public sealed partial class RestoreManagementViewModel : ViewModelBase
 {
     private readonly FolderSyncApiClient _api;
+    private readonly AppState _state;
 
     [ObservableProperty] private string snapshotUuid = string.Empty;
     [ObservableProperty] private string mode = "alternate";
@@ -21,17 +23,25 @@ public sealed partial class RestoreManagementViewModel : ViewModelBase
 
     public ObservableCollection<SnapshotDto> Snapshots { get; } = [];
 
-    public RestoreManagementViewModel(FolderSyncApiClient api)
+    public RestoreManagementViewModel(FolderSyncApiClient api, AppState state)
     {
         _api = api;
+        _state = state;
     }
 
     [RelayCommand]
     private async Task LoadAsync()
     {
+        if (!_state.IsAuthenticated)
+        {
+            ErrorMessage = "Sign in first.";
+            return;
+        }
+
         Begin();
         try
         {
+            _api.SetToken(_state.Token!);
             Restores.Clear();
             Snapshots.Clear();
             foreach (var restore in await _api.GetRestoresAsync(CancellationToken.None))
@@ -60,9 +70,16 @@ public sealed partial class RestoreManagementViewModel : ViewModelBase
     [RelayCommand]
     private async Task CreateRestoreAsync()
     {
+        if (!_state.IsAuthenticated)
+        {
+            ErrorMessage = "Sign in first.";
+            return;
+        }
+
         Begin();
         try
         {
+            _api.SetToken(_state.Token!);
             if (string.IsNullOrWhiteSpace(SnapshotUuid) || string.IsNullOrWhiteSpace(TargetPath))
             {
                 ErrorMessage = "A snapshot and target folder are required.";
