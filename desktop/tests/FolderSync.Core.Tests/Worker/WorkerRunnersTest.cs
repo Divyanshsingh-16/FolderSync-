@@ -94,6 +94,60 @@ public class WorkerRunnersTest
         Assert.DoesNotContain(calls, call => call.Contains("/fail"));
     }
 
+    [Fact]
+    public async Task RestoreRunner_ResumesFromPersistedPartialFile()
+    {
+        using var target = new TempDirectory();
+        var plain = Encoding.UTF8.GetBytes("abcdef");
+        var hash = Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant();
+        using var compressor = new Compressor(3);
+        var compressed = compressor.Wrap(plain).ToArray();
+        var partial = compressed[..3];
+        var staging = Path.Combine(Path.GetTempPath(), $"foldersync-restore-restore-1-{hash}.part");
+        await File.WriteAllBytesAsync(staging, partial);
+        var requestedRange = string.Empty;
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json("""{"data":[{"uuid":"restore-1","snapshot_uuid":"snap-1","target_path":"__PATH__","status":"pending","file_ids":null}]}""".Replace("__PATH__", target.Path));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                requestedRange = request.Headers.Range?.ToString() ?? string.Empty;
+                var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+                {
+                    Content = new ByteArrayContent(compressed[3..]),
+                };
+                response.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(3, compressed.Length - 1, compressed.Length);
+                return response;
+            }
+            if (path.Contains("/begin") || path.Contains("/complete"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        database.SetDownloadOffset("restore-1", hash, partial.Length, compressed.Length);
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        Assert.Equal("bytes=3-", requestedRange);
+        Assert.Equal(plain, await File.ReadAllBytesAsync(Path.Combine(target.Path, "ledger.dat")));
+        Assert.False(File.Exists(staging));
+    }
+
     private static FolderSyncApiClient CreateClient(HttpMessageHandler handler)
     {
         var options = Microsoft.Extensions.Options.Options.Create(new WorkerOptions { ApiBaseUrl = "https://api.example.test", UploadTimeoutSeconds = 5 });
