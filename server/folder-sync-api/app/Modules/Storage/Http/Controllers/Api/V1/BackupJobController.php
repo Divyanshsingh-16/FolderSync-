@@ -131,8 +131,54 @@ final class BackupJobController
             return ProblemDetails::make($request, 422, 'chunk_hash_mismatch', 'Chunk hash mismatch');
         }
 
+        $maxChunkBytes = (int) config('foldersync.storage.max_chunk_bytes');
+        $declaredLength = $request->header('Content-Length');
+
+        if (is_numeric($declaredLength) && (int) $declaredLength > $maxChunkBytes) {
+            $this->event($job, BackupEventType::ChunkRejected, [
+                'sha256' => $sha256,
+                'error' => 'chunk_too_large',
+            ]);
+
+            return ProblemDetails::make($request, 413, 'file_too_large', 'Payload too large', 'The chunk exceeds the configured maximum size.');
+        }
+
+        $temporary = tempnam(sys_get_temp_dir(), 'chunk_');
+
+        if ($temporary === false) {
+            return ProblemDetails::make($request, 500, 'internal_error', 'Internal server error');
+        }
+
+        $input = $request->getContent(true);
+
         try {
-            $result = $this->chunks->store($tenant, strtolower($sha256), $plainSize, $request->getContent());
+            try {
+                $fits = $this->copyBoundedBody($input, $temporary, $maxChunkBytes);
+            } catch (StorageException $exception) {
+                $this->event($job, BackupEventType::ChunkRejected, [
+                    'sha256' => $sha256,
+                    'error' => $exception->errorCode,
+                ]);
+
+                return ProblemDetails::make($request, $exception->getCode() ?: 422, $exception->errorCode, 'Chunk rejected', $exception->getMessage());
+            }
+
+            if (! $fits) {
+                $this->event($job, BackupEventType::ChunkRejected, [
+                    'sha256' => $sha256,
+                    'error' => 'chunk_too_large',
+                ]);
+
+                return ProblemDetails::make($request, 413, 'file_too_large', 'Payload too large', 'The chunk exceeds the configured maximum size.');
+            }
+
+            $compressed = file_get_contents($temporary);
+
+            if ($compressed === false) {
+                throw new StorageException('Unable to read the staged chunk.', 'upload_read_error', 500);
+            }
+
+            $result = $this->chunks->store($tenant, strtolower($sha256), $plainSize, $compressed);
         } catch (StorageException $exception) {
             $this->event($job, BackupEventType::ChunkRejected, [
                 'sha256' => $sha256,
@@ -167,13 +213,21 @@ final class BackupJobController
     public function uploadWholeFile(Request $request, string $jobUuid): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $job = $this->findJob($tenant->id, $jobUuid);
         $this->ensureOpen($job);
 
         $path = $request->header('X-File-Path');
 
-        if (! is_string($path) || $path === '' || str_contains($path, '\\') || str_starts_with($path, '/')) {
+        if (! RelativePath::isValid($path)) {
             return ProblemDetails::make($request, 422, 'validation_failed', 'Validation failed', 'A valid relative X-File-Path header is required.');
+        }
+
+        $maxFileBytes = (int) config('foldersync.storage.max_file_bytes');
+        $declaredLength = $request->header('Content-Length');
+
+        if (is_numeric($declaredLength) && (int) $declaredLength > $maxFileBytes) {
+            return ProblemDetails::make($request, 413, 'file_too_large', 'Payload too large', 'The uploaded file exceeds the configured maximum size.');
         }
 
         $temporary = tempnam(sys_get_temp_dir(), 'upload_');
@@ -182,9 +236,19 @@ final class BackupJobController
             return ProblemDetails::make($request, 500, 'internal_error', 'Internal server error');
         }
 
-        file_put_contents($temporary, $request->getContent());
+        $input = $request->getContent(true);
 
         try {
+            try {
+                $fits = $this->copyBoundedBody($input, $temporary, $maxFileBytes);
+            } catch (StorageException $exception) {
+                return ProblemDetails::make($request, $exception->getCode() ?: 422, $exception->errorCode, 'Upload failed', $exception->getMessage());
+            }
+
+            if (! $fits) {
+                return ProblemDetails::make($request, 413, 'file_too_large', 'Payload too large', 'The uploaded file exceeds the configured maximum size.');
+            }
+
             $references = [];
             $plainSize = filesize($temporary) ?: 0;
 
@@ -193,7 +257,7 @@ final class BackupJobController
                     $tenant,
                     $chunk->sha256,
                     $chunk->plainSize(),
-                    app(\App\Modules\Storage\Support\ZstdCodec::class)->compress($chunk->plain),
+                    app(ZstdCodec::class)->compress($chunk->plain),
                 );
 
                 $references[] = [
@@ -233,13 +297,96 @@ final class BackupJobController
 
             return response()->json(['file' => $entry], 201);
         } finally {
+            if (is_resource($input)) {
+                fclose($input);
+            }
+
             unlink($temporary);
         }
+    }
+
+    /**
+     * Streams the request body into the temporary file without buffering the
+     * whole body in memory. At most $limit bytes are written; the first read
+     * that crosses the limit aborts the copy before those bytes are written.
+     *
+     * @param  resource  $input
+     */
+    private function copyBoundedBody(mixed $input, string $temporary, int $limit): bool
+    {
+        $target = fopen($temporary, 'wb');
+
+        if ($target === false) {
+            throw new StorageException('Unable to open the temporary upload file.', 'storage_temp_error', 500);
+        }
+
+        $written = 0;
+
+        try {
+            while (! feof($input)) {
+                $bytes = fread($input, 65536);
+
+                if ($bytes === false) {
+                    throw new StorageException('Unable to read the uploaded file.', 'upload_read_error', 500);
+                }
+
+                if ($bytes === '') {
+                    break;
+                }
+
+                $written += strlen($bytes);
+
+                if ($written > $limit) {
+                    return false;
+                }
+
+                $result = fwrite($target, $bytes);
+
+                if ($result === false || $result !== strlen($bytes)) {
+                    throw new StorageException('Unable to write the temporary upload file.', 'storage_temp_error', 500);
+                }
+            }
+
+            return true;
+        } finally {
+            fclose($target);
+        }
+    }
+
+    public function uploadManifest(StoreBackupManifestRequest $request, string $jobUuid): JsonResponse
+    {
+        $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
+        $job = $this->findJob($tenant->id, $jobUuid);
+        $this->ensureOpen($job);
+
+        $entries = $request->entries();
+        $incomingPaths = array_column($entries, 'path');
+        $manifest = $job->manifest_json ?? ['version' => 1, 'files' => []];
+        $manifest['files'] = array_values(array_filter(
+            $manifest['files'] ?? [],
+            static fn (array $item): bool => ! in_array($item['path'], $incomingPaths, true),
+        ));
+
+        foreach ($entries as $entry) {
+            $manifest['files'][] = $entry;
+        }
+
+        $job->forceFill([
+            'status' => BackupJobStatus::Uploading,
+            'manifest_json' => $manifest,
+            'file_count' => count($manifest['files']),
+        ])->save();
+
+        $this->event($job, BackupEventType::ManifestUpdated, ['files' => count($entries)]);
+
+        return response()->json(['files' => $entries], 201);
     }
 
     public function complete(Request $request, string $jobUuid): JsonResponse
     {
         $tenant = $this->tenants->resolve($request->user());
+        Gate::authorize('operateBackups', $tenant);
         $job = $this->findJob($tenant->id, $jobUuid);
 
         try {

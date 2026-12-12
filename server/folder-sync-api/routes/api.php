@@ -85,6 +85,7 @@ Route::prefix('v1')->group(function () {
             Route::post('{job:uuid}/chunks/check', [BackupJobController::class, 'checkChunks']);
             Route::put('{job:uuid}/chunks/{sha256}', [BackupJobController::class, 'uploadChunk']);
             Route::post('{job:uuid}/files', [BackupJobController::class, 'uploadWholeFile']);
+            Route::post('{job:uuid}/manifest', [BackupJobController::class, 'uploadManifest']);
             Route::post('{job:uuid}/complete', [BackupJobController::class, 'complete']);
         });
 

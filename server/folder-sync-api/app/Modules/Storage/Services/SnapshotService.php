@@ -4,6 +4,7 @@ namespace App\Modules\Storage\Services;
 
 use App\Modules\Billing\Models\StorageUsage;
 use App\Modules\Billing\Services\PlanCatalog;
+use App\Modules\Folders\Support\RelativePath;
 use App\Modules\Storage\Enums\BackupEventType;
 use App\Modules\Storage\Enums\BackupJobStatus;
 use App\Modules\Storage\Enums\BackupSnapshotStatus;
@@ -208,7 +209,7 @@ final class SnapshotService
     {
         $path = $entry['path'] ?? null;
 
-        if (! is_string($path) || $path === '' || str_contains($path, '\\') || str_starts_with($path, '/') || preg_match('/(^|\/)\.\.(\/|$)/', $path)) {
+        if (! RelativePath::isValid($path)) {
             throw new StorageException('Manifest contains an invalid path.', 'manifest_invalid');
         }
 
