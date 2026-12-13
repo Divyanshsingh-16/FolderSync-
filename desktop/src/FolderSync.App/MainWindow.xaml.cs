@@ -1,21 +1,49 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
 using FolderSync.App.Services;
 using FolderSync.App.Views;
+using FolderSync.Core.Ipc;
 
 namespace FolderSync.App;
 
 public partial class MainWindow : Window
 {
     private readonly INavigationService _navigation;
+    private readonly IpcClient _ipc;
+    private readonly AppState _state;
 
-    public MainWindow(INavigationService navigation)
+    public MainWindow(INavigationService navigation, IpcClient ipc, AppState state)
     {
         InitializeComponent();
         _navigation = navigation;
+        _ipc = ipc;
+        _state = state;
     }
 
     public Frame NavigationFrame => ContentFrame;
+
+    private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        PageTitleText.Text = (e.Content as Page)?.Title ?? "FolderSync";
+        AccountText.Text = string.IsNullOrWhiteSpace(_state.UserName) ? "Not signed in" : _state.UserName;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        AccountText.Text = string.IsNullOrWhiteSpace(_state.UserName) ? "Not signed in" : _state.UserName;
+
+        try
+        {
+            var response = await _ipc.SendAsync(
+                new IpcRequest(IpcCommands.Ping, null), CancellationToken.None);
+            ServiceStatusText.Text = response.Success ? "Service running" : "Service unavailable";
+        }
+        catch
+        {
+            ServiceStatusText.Text = "Service unavailable";
+        }
+    }
 
     private void GoDashboard(object sender, RoutedEventArgs e) => _navigation.NavigateTo<DashboardPage>();
 

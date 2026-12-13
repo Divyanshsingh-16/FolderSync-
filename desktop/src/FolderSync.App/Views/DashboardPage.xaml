@@ -1,77 +1,96 @@
 <Page x:Class="FolderSync.App.Views.DashboardPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Title="Dashboard">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="32">
-            <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
-            <TextBlock Text="Loading…" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,12" />
+      Title="Home">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="30,26,30,30" MaxWidth="1180">
+            <TextBlock Text="Home" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="A live overview of your accounts, backups and background service."
+                       Style="{StaticResource MutedText}" Margin="0,0,0,16" />
+            <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
+            <TextBlock Text="Refreshing…" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
+                       Foreground="{StaticResource AccentBrush}" Margin="0,0,0,12" />
 
-            <WrapPanel>
-                <Border Style="{StaticResource Card}" Width="280">
+            <WrapPanel Margin="0,0,0,4">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Account" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding AccountName}" />
+                        <TextBlock Text="ACCOUNT" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding AccountName}" FontSize="16" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Subscription" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding SubscriptionName}" />
+                        <TextBlock Text="SUBSCRIPTION" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding SubscriptionName}" FontSize="16" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Storage used" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding StorageUsed}" />
+                        <TextBlock Text="STORAGE USED" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding StorageUsed}" FontSize="16" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Background service" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding ServiceStatus}" />
+                        <TextBlock Text="BACKGROUND SERVICE" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding ServiceStatus}" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{StaticResource SuccessBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Last successful backup" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding LastSuccessfulBackup}" />
+                        <TextBlock Text="LAST SUCCESSFUL BACKUP" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding LastSuccessfulBackup}" FontSize="15" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Next scheduled backup" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding NextScheduledBackup}" />
+                        <TextBlock Text="NEXT SCHEDULED BACKUP" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding NextScheduledBackup}" FontSize="15" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Active backup jobs" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding ActiveJobs}" />
+                        <TextBlock Text="ACTIVE BACKUP JOBS" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding ActiveJobs}" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Width="280">
+                <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
-                        <TextBlock Text="Failed operations" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="{Binding FailedOperations}" />
+                        <TextBlock Text="FAILED OPERATIONS" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding FailedOperations}" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{StaticResource WarningBrush}" />
                     </StackPanel>
                 </Border>
             </WrapPanel>
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="Configured Tally companies" Style="{StaticResource SectionTitle}" />
-                    <ItemsControl ItemsSource="{Binding TallyCompanies}" />
-                    <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource MutedText}" />
+                    <TextBlock Text="Quick actions" Style="{StaticResource SectionTitle}" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="New backup" Style="{StaticResource PrimaryButton}" Click="GoBackup" />
+                        <Button Content="Restore files" Style="{StaticResource SecondaryButton}" Click="GoRestore" />
+                        <Button Content="Sync conflicts" Style="{StaticResource SecondaryButton}" Click="GoConflicts" />
+                        <Button Content="Backup history" Style="{StaticResource SecondaryButton}" Click="GoHistory" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="General folders on legal hold" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Configured Tally companies" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding TallyCompanies}" />
+                    <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource EmptyText}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="General backup folders" Style="{StaticResource SectionTitle}" />
                     <ItemsControl ItemsSource="{Binding GeneralFolders}" />
-                    <TextBlock Text="General folders are managed by the background service." Style="{StaticResource MutedText}" />
+                    <TextBlock Text="General folders are managed by the background service."
+                               Style="{StaticResource MutedText}" />
                 </StackPanel>
             </Border>
         </StackPanel>

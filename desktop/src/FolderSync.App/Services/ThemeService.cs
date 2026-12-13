@@ -25,13 +25,16 @@ public static class ThemeService
         }
 
         var resources = Application.Current.Resources;
-        Set(resources, "BackgroundBrush", Current == "dark" ? "#141922" : "#F5F6F8");
+        Set(resources, "BackgroundBrush", Current == "dark" ? "#141922" : "#F4F6FA");
         Set(resources, "SurfaceBrush", Current == "dark" ? "#1D2430" : "#FFFFFF");
-        Set(resources, "BorderBrush", Current == "dark" ? "#33404F" : "#D9DEE5");
-        Set(resources, "TextBrush", Current == "dark" ? "#E6EAF0" : "#1B2432");
-        Set(resources, "MutedBrush", Current == "dark" ? "#9AA6B6" : "#5C6878");
+        Set(resources, "SurfaceAltBrush", Current == "dark" ? "#232B38" : "#EEF2F8");
+        Set(resources, "BorderBrush", Current == "dark" ? "#33404F" : "#D8DEE9");
+        Set(resources, "TextBrush", Current == "dark" ? "#E6EAF0" : "#16213B");
+        Set(resources, "MutedBrush", Current == "dark" ? "#9AA6B6" : "#66738A");
         Set(resources, "AccentBrush", Current == "dark" ? "#6FA8FF" : "#1F5FBF");
+        Set(resources, "AccentSoftBrush", Current == "dark" ? "#22355A" : "#E7F0FE");
         Set(resources, "DangerBrush", Current == "dark" ? "#FF8A80" : "#B42318");
+        Set(resources, "WarningBrush", Current == "dark" ? "#F0B429" : "#A15C07");
         Set(resources, "SuccessBrush", Current == "dark" ? "#6FD39B" : "#127A4B");
     }
 
