@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
+using System.Windows.Shapes;
 using FolderSync.App.Services;
 using FolderSync.App.Views;
 using FolderSync.Core.Ipc;
@@ -37,12 +38,19 @@ public partial class MainWindow : Window
         {
             var response = await _ipc.SendAsync(
                 new IpcRequest(IpcCommands.Ping, null), CancellationToken.None);
-            ServiceStatusText.Text = response.Success ? "Service running" : "Service unavailable";
+            SetServiceStatus(response.Success);
         }
         catch
         {
-            ServiceStatusText.Text = "Service unavailable";
+            SetServiceStatus(false);
         }
+    }
+
+    private void SetServiceStatus(bool running)
+    {
+        ServiceStatusText.Text = running ? "Service running" : "Service unavailable";
+        ServiceStatusIndicator.SetResourceReference(
+            Shape.FillProperty, running ? "SuccessBrush" : "DangerBrush");
     }
 
     private void GoDashboard(object sender, RoutedEventArgs e) => _navigation.NavigateTo<DashboardPage>();
