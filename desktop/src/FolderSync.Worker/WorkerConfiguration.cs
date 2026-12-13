@@ -21,7 +21,7 @@ public static class WorkerConfiguration
         });
     }
 
-    public static IConfiguration BuildSerilogConfiguration(string basePath)
+    public static IConfigurationRoot BuildSerilogConfiguration(string basePath)
     {
         var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";
 

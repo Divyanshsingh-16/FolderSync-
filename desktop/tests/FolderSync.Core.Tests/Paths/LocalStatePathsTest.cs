@@ -3,6 +3,7 @@ using Xunit;
 
 namespace FolderSync.Core.Tests.Paths;
 
+[Collection("EnvironmentVariableTests")]
 public class LocalStatePathsTest
 {
     [Fact]

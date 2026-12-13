@@ -15,7 +15,7 @@ public sealed class LocalDatabase : IDisposable
     {
         var full = Path.GetFullPath(databasePath);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        _connectionString = $"Data Source={full};Cache=Shared";
+        _connectionString = $"Data Source={full};Cache=Shared;Pooling=False";
         Initialize();
     }
 

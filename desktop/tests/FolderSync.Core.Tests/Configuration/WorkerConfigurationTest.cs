@@ -3,6 +3,7 @@ using Xunit;
 
 namespace FolderSync.Core.Tests.Configuration;
 
+[Collection("EnvironmentVariableTests")]
 public class WorkerConfigurationTest
 {
     private const string ApiOverride = "http://test-api.invalid:8001";
@@ -13,7 +14,6 @@ public class WorkerConfigurationTest
     public void CreateBuilder_LoadsExecutableDirectoryFilesAndAppliesEnvironmentOverrides()
     {
         using var fixture = new ConfigFixture();
-
         var builder = WorkerConfiguration.CreateBuilder([], fixture.Root);
 
         Assert.Equal(
@@ -45,6 +45,7 @@ public class WorkerConfigurationTest
         using var fixture = new ConfigFixture();
 
         var configuration = WorkerConfiguration.BuildSerilogConfiguration(fixture.Root);
+        using var disposableConfiguration = (IDisposable)configuration;
         var configuredPath = configuration["Serilog:WriteTo:1:Args:path"]!;
         var expanded = Environment.ExpandEnvironmentVariables(configuredPath);
         var expected = Path.Combine(
@@ -111,7 +112,10 @@ public class WorkerConfigurationTest
             }
 
             Directory.SetCurrentDirectory(_originalCwd);
-            Directory.Delete(Root, recursive: true);
+            if (Directory.Exists(Root))
+            {
+                Directory.Delete(Root, recursive: true);
+            }
         }
 
         private void SetEnvironmentVariable(string name, string value)

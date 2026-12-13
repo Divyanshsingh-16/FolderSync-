@@ -26,7 +26,19 @@ public class WorkerRunnersTest
         {
             if (request.RequestUri?.AbsolutePath == "/api/v1/folders")
             {
-                return Json("""{"data":[{"uuid":"folder-1","name":"Sync","path":"__PATH__","mode":"sync"}]}""".Replace("__PATH__", source.Path));
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "folder-1",
+            name = "Sync",
+            path = source.Path,
+            mode = "sync"
+        }
+    }
+                }));
             }
 
             if (request.RequestUri?.AbsolutePath == "/api/v1/folders/folder-1/sync-runs")
@@ -65,7 +77,20 @@ public class WorkerRunnersTest
 
             if (path == "/api/v1/tally/restores")
             {
-                return Json("""{"data":[{"uuid":"restore-1","snapshot_uuid":"snap-1","target_path":"__PATH__","status":"pending","file_ids":null}]}""".Replace("__PATH__", target.Path));
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+     {
+        new
+        {
+            uuid = "restore-1",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
             }
             if (path == "/api/v1/snapshots/snap-1/files")
             {
@@ -112,7 +137,20 @@ public class WorkerRunnersTest
             var path = request.RequestUri?.AbsolutePath ?? string.Empty;
             if (path == "/api/v1/tally/restores")
             {
-                return Json("""{"data":[{"uuid":"restore-1","snapshot_uuid":"snap-1","target_path":"__PATH__","status":"pending","file_ids":null}]}""".Replace("__PATH__", target.Path));
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+     {
+        new
+        {
+            uuid = "restore-1",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
             }
             if (path == "/api/v1/snapshots/snap-1/files")
             {
