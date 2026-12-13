@@ -43,7 +43,7 @@
                                         <TextBlock Text="{Binding Mode}" Style="{StaticResource MutedText}" FontSize="12" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Text="{Binding Enabled}" Margin="12,0"
-                                               Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                                               Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
                                     <Button Grid.Column="2" Content="Enable/Disable" Style="{StaticResource SecondaryButton}"
                                             Command="{Binding DataContext.ToggleFolderCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             CommandParameter="{Binding}" />

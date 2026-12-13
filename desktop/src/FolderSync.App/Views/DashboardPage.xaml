@@ -9,7 +9,7 @@
                        Style="{StaticResource MutedText}" Margin="0,0,0,16" />
             <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
             <TextBlock Text="Refreshing…" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
-                       Foreground="{StaticResource AccentBrush}" Margin="0,0,0,12" />
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,12" />
 
             <WrapPanel Margin="0,0,0,4">
                 <Border Style="{StaticResource MetricCard}">
@@ -34,7 +34,7 @@
                     <StackPanel>
                         <TextBlock Text="BACKGROUND SERVICE" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding ServiceStatus}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{StaticResource SuccessBrush}" />
+                                   Foreground="{DynamicResource SuccessBrush}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCard}">
@@ -53,14 +53,14 @@
                     <StackPanel>
                         <TextBlock Text="ACTIVE BACKUP JOBS" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding ActiveJobs}" FontSize="20" FontWeight="SemiBold"
-                                   Foreground="{StaticResource AccentBrush}" />
+                                   Foreground="{DynamicResource AccentBrush}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource MetricCard}">
                     <StackPanel>
                         <TextBlock Text="FAILED OPERATIONS" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding FailedOperations}" FontSize="20" FontWeight="SemiBold"
-                                   Foreground="{StaticResource WarningBrush}" />
+                                   Foreground="{DynamicResource WarningBrush}" />
                     </StackPanel>
                 </Border>
             </WrapPanel>

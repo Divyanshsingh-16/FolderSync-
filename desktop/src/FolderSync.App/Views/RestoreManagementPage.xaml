@@ -8,7 +8,7 @@
             <TextBlock Text="Restores are hash-verified and staged before replacement. Original data is never overwritten without acknowledgement."
                        Style="{StaticResource MutedText}" Margin="0,0,0,16" />
             <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
-            <TextBlock Text="{Binding ProgressMessage}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <TextBlock Text="{Binding ProgressMessage}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
@@ -29,7 +29,7 @@
                         <ComboBoxItem Content="original" />
                     </ComboBox>
                     <CheckBox Content="Tally is closed" IsChecked="{Binding TallyClosedAttested}" />
-                    <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="7" Padding="12" Margin="0,4,0,12">
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="7" Padding="12" Margin="0,4,0,12">
                         <CheckBox Content="I understand existing data at the target may be replaced"
                                   IsChecked="{Binding WarnAcknowledged}" Margin="0" />
                     </Border>

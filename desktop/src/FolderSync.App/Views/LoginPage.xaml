@@ -4,9 +4,9 @@
       Title="Sign in">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="40,50,40,30" MaxWidth="460" HorizontalAlignment="Center">
-            <Border Width="44" Height="44" CornerRadius="11" Background="{StaticResource AccentBrush}"
+            <Border Width="44" Height="44" CornerRadius="11" Background="{DynamicResource AccentBrush}"
                     HorizontalAlignment="Left">
-                <TextBlock Text="F" FontSize="22" FontWeight="Bold" Foreground="White"
+                <TextBlock Text="F" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentForegroundBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <TextBlock Text="Sign in to FolderSync" Style="{StaticResource PageTitle}" Margin="0,18,0,6" />
@@ -25,7 +25,7 @@
                         <Button Content="Sign in" Style="{StaticResource PrimaryButton}" Command="{Binding LoginCommand}"
                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
                         <TextBlock Text="Signing in…" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                   Foreground="{StaticResource AccentBrush}" />
+                                   Foreground="{DynamicResource AccentBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
