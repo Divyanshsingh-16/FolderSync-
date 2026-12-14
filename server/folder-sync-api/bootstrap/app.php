@@ -39,6 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
             LogApiRequests::class,
         ]);
 
+        $middleware->redirectGuestsTo(
+            fn ($request) => $request->is('api/*') ? null : route('login'),
+        );
+
         $middleware->alias([
             'tenant' => ResolveTenant::class,
             'staff' => EnsureStaff::class,

@@ -97,4 +97,20 @@ class AuthenticationTest extends TestCase
             ->assertUnauthorized()
             ->assertJsonPath('code', 'unauthenticated');
     }
+
+    public function test_api_plans_without_accept_header_returns_401_problem_detail(): void
+    {
+        $this->get('/api/v1/plans')
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'unauthenticated')
+            ->assertJsonPath('status', 401);
+    }
+
+    public function test_api_plans_with_accept_header_returns_401_problem_detail(): void
+    {
+        $this->getJson('/api/v1/plans')
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'unauthenticated')
+            ->assertJsonPath('status', 401);
+    }
 }
