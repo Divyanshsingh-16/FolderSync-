@@ -5,7 +5,7 @@ public sealed class WorkerOptions
     public const string SectionName = "FolderSync";
     public const string WindowsServiceName = "FolderSyncWorker";
 
-    public string ApiBaseUrl { get; set; } = "https://api.foldersync.cloud";
+    public string ApiBaseUrl { get; set; } = "https://foldersync.ethiodeploy.app";
 
     public string DatabasePath { get; set; } = string.Empty;
 

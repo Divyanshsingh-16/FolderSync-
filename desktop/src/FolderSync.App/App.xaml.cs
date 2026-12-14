@@ -28,7 +28,7 @@ public partial class App : Application
             .WriteTo.File(Path.Combine(logDirectory, "app-.log"), rollingInterval: Serilog.RollingInterval.Day)
             .CreateLogger();
 
-        var apiUrl = Environment.GetEnvironmentVariable("FS_API_BASE_URL") ?? "https://api.foldersync.cloud";
+        var apiUrl = Environment.GetEnvironmentVariable("FS_API_BASE_URL") ?? "https://foldersync.ethiodeploy.app";
         var pipeName = Environment.GetEnvironmentVariable("FS_WORKER_PIPE") ?? "foldersync-worker";
         var databasePath = LocalStatePaths.DatabasePath;
 

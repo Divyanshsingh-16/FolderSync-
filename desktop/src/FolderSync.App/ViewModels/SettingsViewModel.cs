@@ -16,7 +16,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string theme = ThemeService.Current;
 
     [ObservableProperty] private string apiBaseUrl = Environment.GetEnvironmentVariable("FS_API_BASE_URL")
-        ?? "https://api.foldersync.cloud";
+        ?? "https://foldersync.ethiodeploy.app";
     [ObservableProperty] private string pipeName = "foldersync-worker";
     [ObservableProperty] private string serviceStatus = "Unknown";
 
