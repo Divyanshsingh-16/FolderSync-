@@ -1,4 +1,6 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
   <Package Name="FolderSync" Manufacturer="FolderSync" Version="1.0.0"
            UpgradeCode="6F9C3B4E-2A17-4F63-9C11-8D2E4B7A5F10"
            Compressed="yes" Scope="perMachine">
@@ -13,66 +15,69 @@
       <ComponentGroupRef Id="Shortcuts" />
       <ComponentRef Id="ApplicationDataDirectory" />
       <ComponentRef Id="LogDirectory" />
+      <ComponentRef Id="ConfigureWiXServiceScript" />
     </Feature>
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLLOCATION" Name="FolderSync" />
+      <Directory Id="INSTALLLOCATION" Name="FolderSync">
+        <Directory Id="APPFOLDER" Name="app" />
+        <Directory Id="WORKERFOLDER" Name="worker" />
+      </Directory>
     </StandardDirectory>
+
     <StandardDirectory Id="CommonAppDataFolder">
       <Directory Id="FOLDERSYNC_DATA" Name="FolderSync">
         <Directory Id="FOLDERSYNC_LOGS" Name="logs" />
       </Directory>
     </StandardDirectory>
+
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ApplicationProgramsFolder" Name="FolderSync" />
     </StandardDirectory>
 
-    <ComponentGroup Id="DesktopFiles" Directory="INSTALLLOCATION">
-      <Component Id="AppExe" Guid="A1000000-0000-4000-8000-000000000001">
-        <File Source="$(var.PublishApp)\FolderSync.App.exe" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative1" Guid="A1000000-0000-4000-8000-000000000002">
-        <File Source="$(var.PublishApp)\D3DCompiler_47_cor3.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative2" Guid="A1000000-0000-4000-8000-000000000003">
-        <File Source="$(var.PublishApp)\e_sqlite3.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative3" Guid="A1000000-0000-4000-8000-000000000004">
-        <File Source="$(var.PublishApp)\PenImc_cor3.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative4" Guid="A1000000-0000-4000-8000-000000000005">
-        <File Source="$(var.PublishApp)\PresentationNative_cor3.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative5" Guid="A1000000-0000-4000-8000-000000000006">
-        <File Source="$(var.PublishApp)\vcruntime140_cor3.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="AppNative6" Guid="A1000000-0000-4000-8000-000000000007">
-        <File Source="$(var.PublishApp)\wpfgfx_cor3.dll" KeyPath="yes" />
+    <!-- Desktop application files -->
+    <ComponentGroup Id="DesktopFiles" Directory="APPFOLDER">
+      <Files Include="$(var.PublishApp)\**">
+        <Exclude Files="**\*.pdb" />
+        <Exclude Files="**\*.resources.dll" />
+      </Files>
+      <!-- WiX service configuration script -->
+      <Component Id="ConfigureWiXServiceScript" Guid="F1000000-0000-4000-8000-000000000001">
+        <File Source="$(var.ProjectDir)Configure-WiX-Service.ps1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <ComponentGroup Id="WorkerFiles" Directory="INSTALLLOCATION">
-      <Component Id="WorkerExe" Guid="B1000000-0000-4000-8000-000000000001">
-        <File Source="$(var.PublishWorker)\FolderSync.Worker.exe" KeyPath="yes" />
-      </Component>
-      <Component Id="WorkerAppsettings" Guid="B1000000-0000-4000-8000-000000000002" NeverOverwrite="yes">
+    <!-- Worker dependencies -->
+    <ComponentGroup Id="WorkerFiles" Directory="WORKERFOLDER">
+      <Files Include="$(var.PublishWorker)\**">
+        <Exclude Files="**\*.pdb" />
+        <Exclude Files="**\*.resources.dll" />
+        <Exclude Files="**\FolderSync.Worker.exe" />
+        <Exclude Files="**\appsettings.json" />
+        <Exclude Files="**\appsettings.Development.json" />
+      </Files>
+
+      <Component Id="WorkerAppsettings"
+                 Guid="B1000000-0000-4000-8000-000000000002"
+                 NeverOverwrite="yes">
         <File Source="$(var.PublishWorker)\appsettings.json" KeyPath="yes" />
       </Component>
-      <Component Id="WorkerAppsettingsDevelopment" Guid="B1000000-0000-4000-8000-000000000003" NeverOverwrite="yes">
+
+      <Component Id="WorkerAppsettingsDevelopment"
+                 Guid="B1000000-0000-4000-8000-000000000003"
+                 NeverOverwrite="yes">
         <File Source="$(var.PublishWorker)\appsettings.Development.json" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <Component Id="ApplicationDataDirectory" Directory="FOLDERSYNC_DATA" Guid="C1000000-0000-4000-8000-000000000001">
-      <CreateFolder />
-    </Component>
+    <!-- Windows Service -->
+    <ComponentGroup Id="Service" Directory="WORKERFOLDER">
+      <Component Id="FolderSyncService"
+                 Guid="D1000000-0000-4000-8000-000000000001">
 
-    <Component Id="LogDirectory" Directory="FOLDERSYNC_LOGS" Guid="C1000000-0000-4000-8000-000000000002">
-      <CreateFolder />
-    </Component>
+        <File Source="$(var.PublishWorker)\FolderSync.Worker.exe"
+              KeyPath="yes" />
 
-    <ComponentGroup Id="Service" Directory="INSTALLLOCATION">
-      <Component Id="FolderSyncService" Guid="D1000000-0000-4000-8000-000000000001">
         <ServiceInstall Id="FolderSyncWorkerService"
                         Name="FolderSyncWorker"
                         DisplayName="FolderSync Background Service"
@@ -82,6 +87,7 @@
                         ErrorControl="normal"
                         Account="LocalSystem"
                         Vital="yes" />
+
         <ServiceControl Id="FolderSyncWorkerControl"
                         Name="FolderSyncWorker"
                         Start="install"
@@ -91,16 +97,105 @@
       </Component>
     </ComponentGroup>
 
+    <!-- Application data directory -->
+    <Component Id="ApplicationDataDirectory"
+               Directory="FOLDERSYNC_DATA"
+               Guid="C1000000-0000-4000-8000-000000000001">
+      <CreateFolder />
+    </Component>
+
+    <!-- Log directory -->
+    <Component Id="LogDirectory"
+               Directory="FOLDERSYNC_LOGS"
+               Guid="C1000000-0000-4000-8000-000000000002">
+      <CreateFolder />
+    </Component>
+
+    <!-- Start Menu shortcuts -->
     <ComponentGroup Id="Shortcuts" Directory="ApplicationProgramsFolder">
-      <Component Id="StartMenuShortcut" Guid="E1000000-0000-4000-8000-000000000001">
-        <Shortcut Id="AppStart" Name="FolderSync" Target="[INSTALLLOCATION]FolderSync.App.exe" WorkingDirectory="INSTALLLOCATION" />
-        <RegistryValue Root="HKCU" Key="Software\FolderSync\Installed" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+
+      <Component Id="StartMenuShortcut"
+                 Guid="E1000000-0000-4000-8000-000000000001">
+        <Shortcut Id="AppStart"
+                  Name="FolderSync"
+                  Target="[APPFOLDER]FolderSync.App.exe"
+                  WorkingDirectory="APPFOLDER" />
+
+        <RegistryValue Root="HKCU"
+                       Key="Software\FolderSync\Installed"
+                       Name="StartMenu"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+
+        <!-- Remove the per-user FolderSync Start Menu folder on uninstall -->
+        <RemoveFolder Id="RemoveStartMenuFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
       </Component>
-      <Component Id="UninstallShortcut" Guid="E1000000-0000-4000-8000-000000000002">
-        <Shortcut Id="Uninstall" Name="Uninstall FolderSync"
-                  Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" />
-        <RegistryValue Root="HKCU" Key="Software\FolderSync\Installed" Name="Uninstall" Type="integer" Value="1" KeyPath="yes" />
+
+      <Component Id="UninstallShortcut"
+                 Guid="E1000000-0000-4000-8000-000000000002">
+        <Shortcut Id="Uninstall"
+                  Name="Uninstall FolderSync"
+                  Target="[System64Folder]msiexec.exe"
+                  Arguments="/x [ProductCode]" />
+
+        <RegistryValue Root="HKCU"
+                       Key="Software\FolderSync\Installed"
+                       Name="Uninstall"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
       </Component>
+
     </ComponentGroup>
+
+    <!-- Install sequence for custom actions -->
+    <InstallExecuteSequence>
+      <!-- Capture the installing user's SID (runs as the installing user) -->
+      <Custom Action="CaptureInstallingUserSid" After="CostFinalize" Condition="NOT Installed" />
+      <!-- Build the PowerShell command with the captured SID -->
+      <Custom Action="SetConfigureServiceCmd" After="CaptureInstallingUserSid" Condition="NOT Installed" />
+      <!-- Pass the command to the deferred action via CustomActionData -->
+      <Custom Action="ConfigureService_SetData" After="SetConfigureServiceCmd" Condition="NOT Installed" />
+      <!-- Execute the PowerShell script (runs as LocalSystem, but receives SID via CustomActionData) -->
+      <Custom Action="ConfigureService" After="InstallFiles" Condition="NOT Installed" />
+    </InstallExecuteSequence>
+
   </Package>
+
+  <!-- Custom action fragment to configure service -->
+  <Fragment>
+    <!-- Property to hold the installing user's SID (set by immediate CA) -->
+    <Property Id="INSTALLING_USER_SID" Secure="yes" />
+
+    <!-- Immediate custom action: captures the installing user's SID -->
+    <CustomAction Id="CaptureInstallingUserSid"
+                  Property="INSTALLING_USER_SID"
+                  Value="[UserSid]"
+                  Execute="immediate" />
+
+    <!-- Property for the PowerShell command (set by immediate CA, read by deferred CA via CustomActionData) -->
+    <Property Id="CONFIGURE_SERVICE_CMD" />
+
+    <!-- Immediate custom action: builds the PowerShell command with the captured SID -->
+    <CustomAction Id="SetConfigureServiceCmd"
+                  Property="CONFIGURE_SERVICE_CMD"
+                  Value='[SystemFolder]WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "[APPFOLDER]Configure-WiX-Service.ps1" -InstallDir "[APPFOLDER]..\" -UserSid "[INSTALLING_USER_SID]"'
+                  Execute="immediate" />
+
+    <!-- Deferred custom action: executes the PowerShell command with the SID passed via CustomActionData -->
+    <CustomAction Id="ConfigureService"
+                  Property="CONFIGURE_SERVICE_CMD"
+                  ExeCommand="[CONFIGURE_SERVICE_CMD]"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <!-- Pass the SID to the deferred action via CustomActionData -->
+    <CustomAction Id="ConfigureService_SetData"
+                  Property="ConfigureService"
+                  Value="CONFIGURE_SERVICE_CMD=[CONFIGURE_SERVICE_CMD]"
+                  Execute="immediate" />
+  </Fragment>
+
 </Wix>

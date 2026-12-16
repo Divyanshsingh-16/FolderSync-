@@ -19,12 +19,12 @@ public static class ThemeService
         Current = string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "light";
         database.SetSetting(SettingKey, Current);
 
-        if (Application.Current is null)
+        if (System.Windows.Application.Current is null)
         {
             return;
         }
 
-        var resources = Application.Current.Resources;
+        var resources = System.Windows.Application.Current.Resources;
         Set(resources, "BackgroundBrush", Current == "dark" ? "#141922" : "#F4F6FA");
         Set(resources, "SurfaceBrush", Current == "dark" ? "#1D2430" : "#FFFFFF");
         Set(resources, "SurfaceAltBrush", Current == "dark" ? "#232B38" : "#EEF2F8");
@@ -41,7 +41,7 @@ public static class ThemeService
 
     private static void Set(ResourceDictionary resources, string key, string hex)
     {
-        var color = (Color) ColorConverter.ConvertFromString(hex)!;
+        var color = (System.Windows.Media.Color) System.Windows.Media.ColorConverter.ConvertFromString(hex)!;
 
         // Every palette consumer uses a DynamicResource reference, and some may
         // still hold a StaticResource reference to the original brush. Updating

@@ -106,15 +106,25 @@ public class WorkerConfigurationTest
 
         public void Dispose()
         {
-            foreach (var entry in _originalEnvironment)
+            // Restore original directory FIRST, before cleaning up temp directory
+            try
             {
-                Environment.SetEnvironmentVariable(entry.Key, entry.Value);
+                Directory.SetCurrentDirectory(_originalCwd);
+            }
+            catch
+            {
+                // If we can't restore original CWD, try to get out of the temp directory
+                try { Directory.SetCurrentDirectory(Path.GetTempPath()); } catch { }
             }
 
-            Directory.SetCurrentDirectory(_originalCwd);
+            foreach (var entry in _originalEnvironment)
+            {
+                try { Environment.SetEnvironmentVariable(entry.Key, entry.Value); } catch { }
+            }
+
             if (Directory.Exists(Root))
             {
-                Directory.Delete(Root, recursive: true);
+                try { Directory.Delete(Root, recursive: true); } catch { }
             }
         }
 
