@@ -190,7 +190,8 @@ public sealed record RestoreDto(
     [property: JsonPropertyName("status")] string? Status,
     [property: JsonPropertyName("verification_result")] string? VerificationResult,
     [property: JsonPropertyName("original_preserved")] bool OriginalPreserved,
-    [property: JsonPropertyName("completed_at")] DateTimeOffset? CompletedAt);
+    [property: JsonPropertyName("completed_at")] DateTimeOffset? CompletedAt,
+    [property: JsonPropertyName("restored_files")] int? RestoredFiles);
 
 public sealed record RestoreListResponse(
     [property: JsonPropertyName("data")] List<RestoreDto>? Data);
