@@ -31,7 +31,7 @@ import type {
   User,
 } from '../types/api'
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8001'
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || ''
 
 export class ApiError extends Error {
   readonly status: number

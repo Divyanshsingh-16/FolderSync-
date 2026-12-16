@@ -134,7 +134,7 @@ describe('api client', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('keep_local')
   })
 
-  it('uses the documented local API port when no base URL is configured', async () => {
+  it('uses a relative same-origin API URL when no base URL is configured', async () => {
     document.cookie = 'XSRF-TOKEN=test%20token; path=/'
     vi.stubEnv('VITE_API_BASE_URL', '')
     vi.resetModules()
@@ -148,7 +148,7 @@ describe('api client', () => {
 
     await freshApi.me()
 
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://localhost:8001/api/v1/auth/me')
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/v1/auth/me')
   })
 
   it('honours an explicitly configured API base URL', async () => {
