@@ -11,7 +11,7 @@
     <OutputPath>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutputPath>
     <PublishApp Condition="'$(PublishApp)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\app\</PublishApp>
     <PublishWorker Condition="'$(PublishWorker)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\worker\</PublishWorker>
-    <DefineConstants>Platform=$(Platform);PublishApp=$(PublishApp);PublishWorker=$(PublishWorker);ProjectDir=$(MSBuildProjectDirectory)\</DefineConstants>
+    <DefineConstants>PublishApp=$(PublishApp);PublishWorker=$(PublishWorker)</DefineConstants>
     <SuppressIisExpress>True</SuppressIisExpress>
   </PropertyGroup>
 
