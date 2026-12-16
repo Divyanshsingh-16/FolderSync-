@@ -24,6 +24,19 @@ final class ReplicationService
             throw new StorageException('Primary object is not available for replication.', 'primary_unavailable');
         }
 
+        // Idempotent: if an S3 replica already exists in Available state,
+        // verify it and return it without re-uploading.
+        $existingReplica = $chunk->objects()->where('location', ObjectLocation::S3)->first();
+        if ($existingReplica !== null && $existingReplica->state === ObjectState::Available) {
+            $this->verify($chunk);
+
+            StorageChunk::where('id', $chunk->id)
+                ->where('state', ChunkState::Stored)
+                ->update(['state' => ChunkState::Replicated]);
+
+            return $existingReplica->fresh();
+        }
+
         $bytes = $this->primary->read($primaryObject->path_or_key, $primaryObject->checksum);
         $disk = (string) config('foldersync.storage.s3_disk');
         $key = $this->key($chunk);
@@ -92,6 +105,8 @@ final class ReplicationService
         $bytes = $disk->get($replica->path_or_key);
 
         if (! hash_equals($replica->checksum, hash('sha256', $bytes))) {
+            $replica->forceFill(['state' => ObjectState::Failed, 'last_verified_at' => now()])->save();
+
             throw new StorageException('S3 replica failed verification.', 'replica_checksum_mismatch');
         }
 
