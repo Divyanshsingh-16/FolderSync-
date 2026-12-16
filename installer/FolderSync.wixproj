@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk" ToolsVersion="10.0">
+
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <PackageId>FolderSyncInstaller</PackageId>
+    <Name>FolderSync Installer</Name>
+    <Version>1.0.0</Version>
+    <UpgradeCode>6F9C3B4E-2A17-4F63-9C11-8D2E4B7A5F10</UpgradeCode>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <OutputPath>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutputPath>
+    <PublishApp Condition="'$(PublishApp)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\app\</PublishApp>
+    <PublishWorker Condition="'$(PublishWorker)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\worker\</PublishWorker>
+    <DefineConstants>Platform=$(Platform);PublishApp=$(PublishApp);PublishWorker=$(PublishWorker);ProjectDir=$(MSBuildProjectDirectory)\</DefineConstants>
+    <SuppressIisExpress>True</SuppressIisExpress>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="FolderSync.wxs" />
+  </ItemGroup>
+
+</Project>

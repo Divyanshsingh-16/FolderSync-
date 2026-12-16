@@ -1,0 +1,80 @@
+name: Windows Desktop Installer
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop/**'
+      - 'installer/**'
+      - '.github/workflows/windows-desktop.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'installer/**'
+      - '.github/workflows/windows-desktop.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-package:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, arm64]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        working-directory: desktop
+        run: dotnet restore FolderSync.slnx --nologo
+
+      - name: Run .NET tests
+        working-directory: desktop
+        run: dotnet test tests/FolderSync.Core.Tests/FolderSync.Core.Tests.csproj -c Release --nologo
+
+      - name: Publish Desktop App (win-${{ matrix.platform }})
+        working-directory: desktop
+        run: |
+          dotnet publish src/FolderSync.App/FolderSync.App.csproj `
+            -c Release `
+            -r win-${{ matrix.platform }} `
+            --self-contained `
+            --nologo `
+            -p:EnableWindowsTargeting=true `
+            -o ${{ runner.temp }}/publish/app-${{ matrix.platform }}
+
+      - name: Publish Worker (win-${{ matrix.platform }})
+        working-directory: desktop
+        run: |
+          dotnet publish src/FolderSync.Worker/FolderSync.Worker.csproj `
+            -c Release `
+            -r win-${{ matrix.platform }} `
+            --self-contained `
+            --nologo `
+            -o ${{ runner.temp }}/publish/worker-${{ matrix.platform }}
+
+      - name: Build MSI installer (win-${{ matrix.platform }})
+        working-directory: installer
+        run: |
+          $publishApp = "${{ runner.temp }}\publish\app-${{ matrix.platform }}\"
+          $publishWorker = "${{ runner.temp }}\publish\worker-${{ matrix.platform }}\"
+          dotnet msbuild FolderSync.wixproj `
+            -p:Configuration=Release `
+            -p:Platform=${{ matrix.platform }} `
+            -p:PublishApp="$publishApp" `
+            -p:PublishWorker="$publishWorker" `
+            -nologo
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FolderSync-Installer-win-${{ matrix.platform }}
+          path: installer/bin/${{ matrix.platform }}/Release/*.msi
+          retention-days: 30
