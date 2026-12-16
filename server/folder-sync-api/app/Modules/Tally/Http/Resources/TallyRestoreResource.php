@@ -21,6 +21,7 @@ class TallyRestoreResource extends JsonResource
             'status' => $this->status,
             'verification_result' => $this->verification_result,
             'completed_at' => $this->completed_at,
+            'restored_files' => $this->restored_files,
         ];
     }
 }

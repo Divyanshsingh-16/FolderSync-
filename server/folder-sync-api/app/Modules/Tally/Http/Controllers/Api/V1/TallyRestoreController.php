@@ -21,6 +21,7 @@ use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\Services\ActiveTenantResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -163,13 +164,23 @@ final class TallyRestoreController
         $this->authorizeRestore($tenant);
         $restore = $this->findRestore($tenant->id, $restoreUuid);
 
-        if ($restore->status !== RestoreStatus::Pending) {
+        // Conditional update: only one request can move a pending restore to
+        // preparing, so concurrent duplicate begins are rejected atomically.
+        $updated = TallyRestore::where('tenant_id', $tenant->id)
+            ->where('uuid', $restoreUuid)
+            ->where('status', RestoreStatus::Pending)
+            ->update(['status' => RestoreStatus::Preparing]);
+
+        if ($updated === 0) {
             abort(409, 'Only a pending restore can be started.');
         }
 
-        $restore->forceFill(['status' => RestoreStatus::Preparing])->save();
-
-        return new TallyRestoreResource($restore->refresh()->load(['snapshot', 'device']));
+        return new TallyRestoreResource(
+            TallyRestore::where('tenant_id', $tenant->id)
+                ->where('uuid', $restoreUuid)
+                ->with(['snapshot', 'device'])
+                ->firstOrFail()
+        );
     }
 
     public function complete(Request $request, string $restoreUuid): TallyRestoreResource
@@ -182,27 +193,40 @@ final class TallyRestoreController
         ]);
         $restore = $this->findRestore($tenant->id, $restoreUuid);
 
-        if (! in_array($restore->status, [RestoreStatus::Pending, RestoreStatus::Preparing], true)) {
+        // Conditional update: only one request can finish an unfinished
+        // restore, preventing duplicate completion events from retries.
+        $updated = TallyRestore::where('tenant_id', $tenant->id)
+            ->where('uuid', $restoreUuid)
+            ->whereIn('status', [RestoreStatus::Pending, RestoreStatus::Preparing])
+            ->update([
+                'status' => RestoreStatus::Completed,
+                'verification_result' => 'passed',
+                'restored_files' => $data['restored_files'] ?? null,
+                'completed_at' => now(),
+            ]);
+
+        if ($updated === 0) {
             abort(409, 'This restore has already finished.');
         }
 
-        $restore->forceFill([
-            'status' => RestoreStatus::Completed,
-            'verification_result' => 'passed',
-            'completed_at' => now(),
-        ])->save();
+        DB::transaction(function () use ($tenant, $restore, $data): void {
+            BackupEvent::create([
+                'tenant_id' => $tenant->id,
+                'backup_snapshot_id' => $restore->backup_snapshot_id,
+                'event_type' => BackupEventType::SnapshotRestore,
+                'payload_json' => [
+                    'restore_uuid' => $restore->uuid,
+                    'restored_files' => $data['restored_files'] ?? null,
+                ],
+            ]);
+        });
 
-        BackupEvent::create([
-            'tenant_id' => $tenant->id,
-            'backup_snapshot_id' => $restore->backup_snapshot_id,
-            'event_type' => BackupEventType::SnapshotRestore,
-            'payload_json' => [
-                'restore_uuid' => $restore->uuid,
-                'restored_files' => $data['restored_files'] ?? null,
-            ],
-        ]);
-
-        return new TallyRestoreResource($restore->refresh()->load(['snapshot', 'device']));
+        return new TallyRestoreResource(
+            TallyRestore::where('tenant_id', $tenant->id)
+                ->where('uuid', $restoreUuid)
+                ->with(['snapshot', 'device'])
+                ->firstOrFail()
+        );
     }
 
     public function fail(Request $request, string $restoreUuid): TallyRestoreResource
@@ -212,18 +236,40 @@ final class TallyRestoreController
         $data = $request->validate(['error_code' => ['required', 'string', 'max:100']]);
         $restore = $this->findRestore($tenant->id, $restoreUuid);
 
-        if (! in_array($restore->status, [RestoreStatus::Pending, RestoreStatus::Preparing], true)) {
+        // Conditional update: only one request can fail an unfinished restore,
+        // preventing duplicate failure events from retries.
+        $updated = TallyRestore::where('tenant_id', $tenant->id)
+            ->where('uuid', $restoreUuid)
+            ->whereIn('status', [RestoreStatus::Pending, RestoreStatus::Preparing])
+            ->update([
+                'status' => RestoreStatus::Failed,
+                'verification_result' => 'failed',
+                'error_code' => $data['error_code'],
+                'completed_at' => now(),
+            ]);
+
+        if ($updated === 0) {
             abort(409, 'This restore has already finished.');
         }
 
-        $restore->forceFill([
-            'status' => RestoreStatus::Failed,
-            'verification_result' => 'failed',
-            'error_code' => $data['error_code'],
-            'completed_at' => now(),
-        ])->save();
+        DB::transaction(function () use ($tenant, $restore, $data): void {
+            BackupEvent::create([
+                'tenant_id' => $tenant->id,
+                'backup_snapshot_id' => $restore->backup_snapshot_id,
+                'event_type' => BackupEventType::SnapshotRestore,
+                'payload_json' => [
+                    'restore_uuid' => $restore->uuid,
+                    'error_code' => $data['error_code'],
+                ],
+            ]);
+        });
 
-        return new TallyRestoreResource($restore->refresh()->load(['snapshot', 'device']));
+        return new TallyRestoreResource(
+            TallyRestore::where('tenant_id', $tenant->id)
+                ->where('uuid', $restoreUuid)
+                ->with(['snapshot', 'device'])
+                ->firstOrFail()
+        );
     }
 
     public function issueDownloadToken(Request $request, string $restoreUuid): JsonResponse
@@ -262,28 +308,61 @@ final class TallyRestoreController
         // machine-readable error code (expired / used / invalid) is preserved.
         [$restore, $file] = $this->downloads->consume($token, $tenant->id, $restoreUuid);
 
+        // Only transition an unfinished restore. A restore that is already
+        // completed or failed must not be reverted to preparing by a download.
+        if (! in_array($restore->status, [RestoreStatus::Pending, RestoreStatus::Preparing], true)) {
+            abort(409, 'This restore has already finished.');
+        }
+
         $snapshot = $restore->snapshot()->firstOrFail();
-        $restore->forceFill(['status' => RestoreStatus::Preparing])->save();
 
         try {
             $restored = $this->restore->restoreFile($snapshot, $file);
         } catch (StorageException $exception) {
-            $restore->forceFill([
-                'status' => RestoreStatus::Failed,
-                'verification_result' => 'failed',
-                'error_code' => $exception->errorCode,
-                'completed_at' => now(),
-            ])->save();
+            $updated = TallyRestore::where('tenant_id', $tenant->id)
+                ->where('uuid', $restoreUuid)
+                ->whereIn('status', [RestoreStatus::Pending, RestoreStatus::Preparing])
+                ->update([
+                    'status' => RestoreStatus::Failed,
+                    'verification_result' => 'failed',
+                    'error_code' => $exception->errorCode,
+                    'completed_at' => now(),
+                ]);
+
+            if ($updated > 0) {
+                BackupEvent::create([
+                    'tenant_id' => $tenant->id,
+                    'backup_snapshot_id' => $restore->backup_snapshot_id,
+                    'event_type' => BackupEventType::SnapshotRestore,
+                    'payload_json' => [
+                        'restore_uuid' => $restore->uuid,
+                        'error_code' => $exception->errorCode,
+                    ],
+                ]);
+            }
 
             throw $exception;
         }
 
-        $restore->forceFill([
-            'status' => RestoreStatus::Completed,
-            'verification_result' => 'passed',
-            'original_preserved' => $restore->mode === RestoreMode::Alternate,
-            'completed_at' => now(),
-        ])->save();
+        $updated = TallyRestore::where('tenant_id', $tenant->id)
+            ->where('uuid', $restoreUuid)
+            ->whereIn('status', [RestoreStatus::Pending, RestoreStatus::Preparing])
+            ->update([
+                'status' => RestoreStatus::Completed,
+                'verification_result' => 'passed',
+                'completed_at' => now(),
+            ]);
+
+        if ($updated > 0) {
+            BackupEvent::create([
+                'tenant_id' => $tenant->id,
+                'backup_snapshot_id' => $restore->backup_snapshot_id,
+                'event_type' => BackupEventType::SnapshotRestore,
+                'payload_json' => [
+                    'restore_uuid' => $restore->uuid,
+                ],
+            ]);
+        }
 
         $name = basename($file->path) ?: 'restored-file';
         $safeName = preg_replace('/[^\w.\- ]+/u', '_', $name) ?: 'restored-file';

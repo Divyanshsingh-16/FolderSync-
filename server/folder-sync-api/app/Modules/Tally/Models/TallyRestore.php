@@ -34,6 +34,7 @@ class TallyRestore extends Model
         'verification_result',
         'error_code',
         'completed_at',
+        'restored_files',
     ];
 
     protected function casts(): array
@@ -45,6 +46,7 @@ class TallyRestore extends Model
             'original_preserved' => 'boolean',
             'file_ids_json' => 'array',
             'completed_at' => 'datetime',
+            'restored_files' => 'integer',
         ];
     }
 
