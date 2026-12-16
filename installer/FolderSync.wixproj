@@ -1,4 +1,4 @@
-<Project Sdk="WixToolset.Sdk/4.0.12" ToolsVersion="10.0">
+<Project Sdk="WixToolset.Sdk/4.0.6" ToolsVersion="10.0">
 
   <PropertyGroup>
     <OutputType>Package</OutputType>
