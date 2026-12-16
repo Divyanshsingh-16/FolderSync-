@@ -16,7 +16,26 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="WixToolset.Sdk" Version="4.0.6" />
+    <PackageReference Include="WixToolset.Heat" Version="4.0.6" />
     <Compile Include="FolderSync.wxs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <HarvestDirectory Include="$(PublishApp)">
+      <DirectoryRefId>APPFOLDER</DirectoryRefId>
+      <ComponentGroupName>AppHarvested</ComponentGroupName>
+      <PreprocessorVariable>var.PublishApp</PreprocessorVariable>
+      <SuppressRootDirectory>true</SuppressRootDirectory>
+      <Transform>AppExclusions.xslt</Transform>
+    </HarvestDirectory>
+    <HarvestDirectory Include="$(PublishWorker)">
+      <DirectoryRefId>WORKERFOLDER</DirectoryRefId>
+      <ComponentGroupName>WorkerHarvested</ComponentGroupName>
+      <PreprocessorVariable>var.PublishWorker</PreprocessorVariable>
+      <SuppressRootDirectory>true</SuppressRootDirectory>
+      <Transform>WorkerExclusions.xslt</Transform>
+    </HarvestDirectory>
   </ItemGroup>
 
 </Project>

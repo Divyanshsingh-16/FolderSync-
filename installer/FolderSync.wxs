@@ -13,6 +13,8 @@
       <ComponentGroupRef Id="WorkerFiles" />
       <ComponentGroupRef Id="Service" />
       <ComponentGroupRef Id="Shortcuts" />
+      <ComponentGroupRef Id="AppHarvested" />
+      <ComponentGroupRef Id="WorkerHarvested" />
       <ComponentRef Id="ApplicationDataDirectory" />
       <ComponentRef Id="LogDirectory" />
       <ComponentRef Id="ConfigureWiXServiceScript" />
@@ -184,29 +186,6 @@
                   Property="ConfigureService"
                   Value="CONFIGURE_SERVICE_CMD=[CONFIGURE_SERVICE_CMD]"
                   Execute="immediate" />
-  </Fragment>
-
-  <!-- File harvesting for Desktop application files -->
-  <Fragment>
-    <DirectoryRef Id="APPFOLDER">
-      <Files Include="$(var.PublishApp)\**">
-        <Exclude Files="**\*.pdb" />
-        <Exclude Files="**\*.resources.dll" />
-      </Files>
-    </DirectoryRef>
-  </Fragment>
-
-  <!-- File harvesting for Worker files -->
-  <Fragment>
-    <DirectoryRef Id="WORKERFOLDER">
-      <Files Include="$(var.PublishWorker)\**">
-        <Exclude Files="**\*.pdb" />
-        <Exclude Files="**\*.resources.dll" />
-        <Exclude Files="**\FolderSync.Worker.exe" />
-        <Exclude Files="**\appsettings.json" />
-        <Exclude Files="**\appsettings.Development.json" />
-      </Files>
-    </DirectoryRef>
   </Fragment>
 
 </Wix>
