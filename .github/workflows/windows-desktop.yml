@@ -35,6 +35,10 @@ jobs:
         working-directory: desktop
         run: dotnet restore FolderSync.slnx --nologo
 
+      - name: Restore installer SDK
+        working-directory: installer
+        run: dotnet restore FolderSync.wixproj --nologo
+
       - name: Run .NET tests
         working-directory: desktop
         run: dotnet test tests/FolderSync.Core.Tests/FolderSync.Core.Tests.csproj -c Release --nologo
