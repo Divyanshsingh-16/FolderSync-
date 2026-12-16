@@ -43,6 +43,8 @@ public static class PathValidator
                 throw new ArgumentException("A drive root cannot be used as a backup folder.", nameof(path));
             }
 
+            EnsureNoReparsePoint(full);
+
             var name = Path.GetFileName(full);
             if (name is not null && (name.EndsWith('.') || IsReservedDeviceName(name)))
             {
@@ -51,6 +53,30 @@ public static class PathValidator
         }
 
         return full;
+    }
+
+    /// <summary>
+    /// Rejects any path component that is a symbolic link or reparse point,
+    /// which could otherwise be used to escape the intended restore target.
+    /// </summary>
+    private static void EnsureNoReparsePoint(string full)
+    {
+        var current = full;
+        while (current.Length > 3)
+        {
+            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new ArgumentException("The folder path contains a symbolic link or reparse point.");
+            }
+
+            var parent = Path.GetDirectoryName(current);
+            if (parent is null || parent == current)
+            {
+                break;
+            }
+
+            current = parent;
+        }
     }
 
     public static bool IsSafeRelativePath(string? path)
