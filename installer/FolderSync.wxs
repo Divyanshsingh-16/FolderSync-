@@ -37,10 +37,13 @@
 
     <!-- Desktop application files -->
     <ComponentGroup Id="DesktopFiles" Directory="APPFOLDER">
-      <Files Include="$(var.PublishApp)\**">
-        <Exclude Files="**\*.pdb" />
-        <Exclude Files="**\*.resources.dll" />
-      </Files>
+      <Component Id="DesktopFilesComponent"
+                 Guid="A1000000-0000-4000-8000-000000000001">
+        <Files Include="$(var.PublishApp)\**">
+          <Exclude Files="**\*.pdb" />
+          <Exclude Files="**\*.resources.dll" />
+        </Files>
+      </Component>
       <!-- WiX service configuration script -->
       <Component Id="ConfigureWiXServiceScript" Guid="F1000000-0000-4000-8000-000000000001">
         <File Source="$(var.ProjectDir)Configure-WiX-Service.ps1" KeyPath="yes" />
@@ -49,13 +52,16 @@
 
     <!-- Worker dependencies -->
     <ComponentGroup Id="WorkerFiles" Directory="WORKERFOLDER">
-      <Files Include="$(var.PublishWorker)\**">
-        <Exclude Files="**\*.pdb" />
-        <Exclude Files="**\*.resources.dll" />
-        <Exclude Files="**\FolderSync.Worker.exe" />
-        <Exclude Files="**\appsettings.json" />
-        <Exclude Files="**\appsettings.Development.json" />
-      </Files>
+      <Component Id="WorkerFilesComponent"
+                 Guid="A2000000-0000-4000-8000-000000000001">
+        <Files Include="$(var.PublishWorker)\**">
+          <Exclude Files="**\*.pdb" />
+          <Exclude Files="**\*.resources.dll" />
+          <Exclude Files="**\FolderSync.Worker.exe" />
+          <Exclude Files="**\appsettings.json" />
+          <Exclude Files="**\appsettings.Development.json" />
+        </Files>
+      </Component>
 
       <Component Id="WorkerAppsettings"
                  Guid="B1000000-0000-4000-8000-000000000002"
@@ -175,7 +181,7 @@
                   Execute="immediate" />
 
     <!-- Property for the PowerShell command (set by immediate CA, read by deferred CA via CustomActionData) -->
-    <Property Id="CONFIGURE_SERVICE_CMD" />
+    <Property Id="CONFIGURE_SERVICE_CMD" Admin="yes" />
 
     <!-- Immediate custom action: builds the PowerShell command with the captured SID -->
     <CustomAction Id="SetConfigureServiceCmd"
