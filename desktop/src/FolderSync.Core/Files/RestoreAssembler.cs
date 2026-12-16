@@ -112,9 +112,11 @@ public sealed class RestoreAssembler
             if (File.Exists(destination))
             {
                 var backup = destination + ".foldersync-backup";
-                if (File.Exists(backup))
+                var backupIndex = 0;
+                while (File.Exists(backup))
                 {
-                    File.Delete(backup);
+                    backupIndex++;
+                    backup = $"{destination}.foldersync-backup.{backupIndex}";
                 }
 
                 File.Move(destination, backup);
