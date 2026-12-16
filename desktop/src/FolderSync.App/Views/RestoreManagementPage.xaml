@@ -5,7 +5,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="30,26,30,30" MaxWidth="980">
             <TextBlock Text="Restore management" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Restores are hash-verified and staged before replacement. Original data is never overwritten without acknowledgement."
+            <TextBlock Text="Restores are hash-verified and staged before replacement. Existing data at the target is preserved before it is replaced."
                        Style="{StaticResource MutedText}" Margin="0,0,0,16" />
             <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
             <TextBlock Text="{Binding ProgressMessage}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
@@ -16,24 +16,41 @@
                     <TextBlock Text="Snapshot" Style="{StaticResource FieldLabel}" />
                     <ComboBox ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}"
                               DisplayMemberPath="Uuid" AutomationProperties.Name="Snapshot" />
+                    <TextBlock Text="{Binding SelectedSnapshotSummary}" Style="{StaticResource MutedText}" Margin="0,4,0,10" />
                     <Button Content="Load files" Style="{StaticResource SecondaryButton}" Command="{Binding LoadFilesCommand}" />
-                    <TextBlock Text="Files to restore — no selection restores the whole snapshot" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+
+                    <TextBlock Text="Files to restore — no selection restores the complete snapshot" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
                     <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" SelectionMode="Extended"
                              SelectionChanged="FilesSelectionChanged" DisplayMemberPath="Path"
                              Height="140" AutomationProperties.Name="Snapshot files" />
+                    <TextBlock Text="{Binding SelectedFileSummary}" Style="{StaticResource MutedText}" Margin="0,6,0,10" />
+
                     <TextBlock Text="Target folder" Style="{StaticResource FieldLabel}" />
-                    <TextBox Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Target folder" />
+                    <DockPanel LastChildFill="True">
+                        <Button Content="Browse…" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BrowseFolder"
+                                AutomationProperties.Name="Browse target folder" />
+                        <TextBox Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Target folder" />
+                    </DockPanel>
                     <TextBlock Text="Restore mode" Style="{StaticResource FieldLabel}" />
                     <ComboBox SelectedValue="{Binding Mode}" SelectedValuePath="Content" AutomationProperties.Name="Mode">
-                        <ComboBoxItem Content="alternate" />
-                        <ComboBoxItem Content="original" />
+                        <ComboBoxItem Content="alternate">
+                            <ComboBoxItem.ToolTip>
+                                Restore to a different folder of your choice. Existing data is preserved before replacement.
+                            </ComboBoxItem.ToolTip>
+                        </ComboBoxItem>
+                        <ComboBoxItem Content="original">
+                            <ComboBoxItem.ToolTip>
+                                Restore to Tally's original verified data path. Requires Tally to be closed.
+                            </ComboBoxItem.ToolTip>
+                        </ComboBoxItem>
                     </ComboBox>
                     <CheckBox Content="Tally is closed" IsChecked="{Binding TallyClosedAttested}" />
                     <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="7" Padding="12" Margin="0,4,0,12">
                         <CheckBox Content="I understand existing data at the target may be replaced"
                                   IsChecked="{Binding WarnAcknowledged}" Margin="0" />
                     </Border>
-                    <Button Content="Create restore" Style="{StaticResource PrimaryButton}" Command="{Binding CreateRestoreCommand}" />
+                    <Button Content="Create restore" Style="{StaticResource PrimaryButton}" Command="{Binding CreateRestoreCommand}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
                 </StackPanel>
             </Border>
 
@@ -47,10 +64,15 @@
                             <DataGridTextColumn Header="Target" Binding="{Binding TargetPath}" Width="220" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110" />
                             <DataGridTextColumn Header="Verification" Binding="{Binding VerificationResult}" Width="120" />
+                            <DataGridTextColumn Header="Restored files" Binding="{Binding RestoredFiles}" Width="120" />
                         </DataGrid.Columns>
                     </DataGrid>
+                    <TextBlock Text="{Binding RestoreDetails}" Style="{StaticResource MutedText}" Margin="0,8,0,0" />
+                    <ProgressBar IsIndeterminate="{Binding RestoreInProgress}" Height="10" Margin="0,6,0,0"
+                                 Visibility="{Binding RestoreInProgress, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     <TextBlock Text="{Binding EmptyMessage}" Style="{StaticResource EmptyText}" />
-                    <Button Content="Refresh" Style="{StaticResource SecondaryButton}" Command="{Binding LoadCommand}" />
+                    <Button Content="Refresh" Style="{StaticResource SecondaryButton}" Command="{Binding LoadCommand}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
                 </StackPanel>
             </Border>
         </StackPanel>
