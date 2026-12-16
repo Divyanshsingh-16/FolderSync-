@@ -186,6 +186,336 @@ public class WorkerRunnersTest
         Assert.False(File.Exists(staging));
     }
 
+    [Fact]
+    public async Task RestoreRunner_RestartsFromZeroWhenPersistedOffsetMismatchesFile()
+    {
+        using var target = new TempDirectory();
+        var plain = Encoding.UTF8.GetBytes("abcdef");
+        var hash = Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant();
+        using var compressor = new Compressor(3);
+        var compressed = compressor.Wrap(plain).ToArray();
+        var rangesRequested = new List<string>();
+
+        // A stale staging file exists but the persisted offset disagrees with it;
+        // the runner must restart the chunk from zero.
+        var staging = Path.Combine(Path.GetTempPath(), $"foldersync-restore-restore-2-{hash}.part");
+        await File.WriteAllBytesAsync(staging, new byte[] { 1, 2, 3 });
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "restore-2",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                rangesRequested.Add(request.Headers.Range?.ToString() ?? string.Empty);
+                var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+                {
+                    Content = new ByteArrayContent(compressed),
+                };
+                response.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(0, compressed.Length - 1, compressed.Length);
+                return response;
+            }
+            if (path.Contains("/begin") || path.Contains("/complete"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        // Persisted offset (0) disagrees with the on-disk partial file (3 bytes).
+        database.SetDownloadOffset("restore-2", hash, 0, compressed.Length);
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        // The chunk was re-requested from zero rather than resumed at a stale offset.
+        Assert.Contains("bytes=0-", rangesRequested);
+        Assert.Equal(plain, await File.ReadAllBytesAsync(Path.Combine(target.Path, "ledger.dat")));
+        Assert.False(File.Exists(staging));
+    }
+
+    [Fact]
+    public async Task RestoreRunner_FailsWhenChunkFailsHashVerification()
+    {
+        using var target = new TempDirectory();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("abcdef"))).ToLowerInvariant();
+        using var compressor = new Compressor(3);
+        // Compress different bytes but reference the ledger hash -> chunk hash mismatch.
+        var wrong = Encoding.UTF8.GetBytes("not the ledger content");
+        var compressed = compressor.Wrap(wrong).ToArray();
+        var statusCalls = new List<string>();
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "restore-3",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(compressed) };
+            }
+            if (path.Contains("/begin"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/fail"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/complete"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        // Hash verification fails before completion, so the restore is reported as failed.
+        Assert.DoesNotContain(statusCalls, call => call.Contains("/complete"));
+        Assert.Contains(statusCalls, call => call.Contains("/fail"));
+        Assert.False(File.Exists(Path.Combine(target.Path, "ledger.dat")));
+    }
+
+    [Fact]
+    public async Task RestoreRunner_IgnoredRangeHeaderRestartsFromZero()
+    {
+        using var target = new TempDirectory();
+        var plain = Encoding.UTF8.GetBytes("abcdef");
+        var hash = Convert.ToHexString(SHA256.HashData(plain)).ToLowerInvariant();
+        using var compressor = new Compressor(3);
+        var compressed = compressor.Wrap(plain).ToArray();
+        var rangesRequested = new List<string>();
+
+        var staging = Path.Combine(Path.GetTempPath(), $"foldersync-restore-restore-4-{hash}.part");
+        await File.WriteAllBytesAsync(staging, new byte[] { 1, 2, 3 });
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "restore-4",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                rangesRequested.Add(request.Headers.Range?.ToString() ?? string.Empty);
+                // Server ignores the Range header and returns 200 OK with the full body.
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(compressed),
+                };
+            }
+            if (path.Contains("/begin") || path.Contains("/complete"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        database.SetDownloadOffset("restore-4", hash, 3, compressed.Length);
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        // The server ignored Range, so the runner restarted from zero.
+        Assert.Contains("bytes=0-", rangesRequested);
+        Assert.Equal(plain, await File.ReadAllBytesAsync(Path.Combine(target.Path, "ledger.dat")));
+        Assert.False(File.Exists(staging));
+    }
+
+    [Fact]
+    public async Task RestoreRunner_EmptyChunkResponseFailsRestore()
+    {
+        using var target = new TempDirectory();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("abcdef"))).ToLowerInvariant();
+        var statusCalls = new List<string>();
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "restore-5",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+            }
+            if (path.Contains("/begin"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/fail"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/complete"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        Assert.DoesNotContain(statusCalls, call => call.Contains("/complete"));
+        Assert.Contains(statusCalls, call => call.Contains("/fail"));
+        Assert.False(File.Exists(Path.Combine(target.Path, "ledger.dat")));
+    }
+
+    [Fact]
+    public async Task RestoreRunner_MissingChunkFailsRestore()
+    {
+        using var target = new TempDirectory();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("abcdef"))).ToLowerInvariant();
+        var statusCalls = new List<string>();
+
+        var handler = new DispatchHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path == "/api/v1/tally/restores")
+            {
+                return Json(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    data = new[]
+    {
+        new
+        {
+            uuid = "restore-6",
+            snapshot_uuid = "snap-1",
+            target_path = target.Path,
+            status = "pending",
+            file_ids = (object?)null
+        }
+    }
+                }));
+            }
+            if (path == "/api/v1/snapshots/snap-1/files")
+            {
+                return Json($$"""{"data":[{"id":7,"path":"ledger.dat","sha256":"{{hash}}","size_bytes":6,"chunks":[{"sha256":"{{hash}}","size":6}]}]}""");
+            }
+            if (path == "/api/v1/snapshots/snap-1/chunks/" + hash)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+            if (path.Contains("/begin"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/fail"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            if (path.Contains("/complete"))
+            {
+                statusCalls.Add(path);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var database = new LocalDatabase(Path.Combine(target.Path, "state.db"));
+        var api = CreateClient(handler);
+        var runner = new RestoreRunner(database, new WorkerOptions(), NullLogger<RestoreRunner>.Instance);
+
+        await runner.RunPendingAsync(api, CancellationToken.None);
+
+        Assert.DoesNotContain(statusCalls, call => call.Contains("/complete"));
+        Assert.Contains(statusCalls, call => call.Contains("/fail"));
+        Assert.False(File.Exists(Path.Combine(target.Path, "ledger.dat")));
+    }
+
     private static FolderSyncApiClient CreateClient(HttpMessageHandler handler)
     {
         var options = Microsoft.Extensions.Options.Options.Create(new WorkerOptions { ApiBaseUrl = "https://api.example.test", UploadTimeoutSeconds = 5 });
