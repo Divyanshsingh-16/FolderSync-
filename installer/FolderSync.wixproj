@@ -1,40 +1,44 @@
-<Project Sdk="WixToolset.Sdk/4.0.6" ToolsVersion="10.0">
-
+<Project Sdk="WixToolset.Sdk/4.0.6">
   <PropertyGroup>
-    <OutputType>Package</OutputType>
-    <PackageId>FolderSyncInstaller</PackageId>
-    <Name>FolderSync Installer</Name>
-    <Version>1.0.0</Version>
-    <UpgradeCode>6F9C3B4E-2A17-4F63-9C11-8D2E4B7A5F10</UpgradeCode>
-    <Platform Condition="'$(Platform)' == ''">x64</Platform>
-    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
-    <OutputPath>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutputPath>
-    <PublishApp Condition="'$(PublishApp)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\app\</PublishApp>
-    <PublishWorker Condition="'$(PublishWorker)' == ''">$(MSBuildProjectDirectory)\..\artifacts\windows\$(Platform)\worker\</PublishWorker>
+    <PublishApp>$(MSBuildThisFileDirectory)..\artifacts\windows\win-$(PlatformArchitecture)</PublishApp>
+    <PublishWorker>$(MSBuildThisFileDirectory)..\artifacts\windows\win-$(PlatformArchitecture)\worker</PublishWorker>
     <DefineConstants>PublishApp=$(PublishApp);PublishWorker=$(PublishWorker)</DefineConstants>
-    <SuppressIisExpress>True</SuppressIisExpress>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Platform Condition="'$(PlatformArchitecture)' == 'x64'">x64</Platform>
+    <Platform Condition="'$(PlatformArchitecture)' == 'arm64'">arm64</Platform>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PlatformArchitecture)' == 'x64'">
+    <PlatformArchitecture>x64</PlatformArchitecture>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PlatformArchitecture)' == 'arm64'">
+    <PlatformArchitecture>arm64</PlatformArchitecture>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="WixToolset.Heat" Version="4.0.6" />
     <Compile Include="FolderSync.wxs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Heat" Version="4.0.6" />
   </ItemGroup>
 
   <ItemGroup>
     <HarvestDirectory Include="$(PublishApp)">
       <DirectoryRefId>APPFOLDER</DirectoryRefId>
-      <ComponentGroupName>AppHarvested</ComponentGroupName>
+      <ComponentGroupName>DesktopFiles</ComponentGroupName>
+      <Excludes>*.pdb;*.resources.dll</Excludes>
+      <Transforms>$(MSBuildThisFileDirectory)AppExclusions.xslt;$(MSBuildThisFileDirectory)RemoveEmptyDirs.xslt</Transforms>
       <PreprocessorVariable>var.PublishApp</PreprocessorVariable>
       <SuppressRootDirectory>true</SuppressRootDirectory>
-      <Transforms>AppExclusions.xslt</Transforms>
     </HarvestDirectory>
     <HarvestDirectory Include="$(PublishWorker)">
       <DirectoryRefId>WORKERFOLDER</DirectoryRefId>
-      <ComponentGroupName>WorkerHarvested</ComponentGroupName>
+      <ComponentGroupName>WorkerFiles</ComponentGroupName>
+      <Excludes>*.pdb;*.resources.dll</Excludes>
+      <Transforms>$(MSBuildThisFileDirectory)WorkerExclusions.xslt;$(MSBuildThisFileDirectory)RemoveEmptyDirs.xslt</Transforms>
       <PreprocessorVariable>var.PublishWorker</PreprocessorVariable>
       <SuppressRootDirectory>true</SuppressRootDirectory>
-      <Transforms>WorkerExclusions.xslt</Transforms>
     </HarvestDirectory>
   </ItemGroup>
-
 </Project>

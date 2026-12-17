@@ -9,15 +9,16 @@
     <MediaTemplate EmbedCab="yes" />
 
     <Feature Id="Main" Title="FolderSync" Level="1">
+      <!-- Heat-generated component groups -->
       <ComponentGroupRef Id="DesktopFiles" />
       <ComponentGroupRef Id="WorkerFiles" />
+      <!-- Manually authored component groups -->
+      <ComponentGroupRef Id="ManualDesktopFiles" />
+      <ComponentGroupRef Id="ManualWorkerFiles" />
       <ComponentGroupRef Id="Service" />
       <ComponentGroupRef Id="Shortcuts" />
-      <ComponentGroupRef Id="AppHarvested" />
-      <ComponentGroupRef Id="WorkerHarvested" />
       <ComponentRef Id="ApplicationDataDirectory" />
       <ComponentRef Id="LogDirectory" />
-      <ComponentRef Id="ConfigureWiXServiceScript" />
     </Feature>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -37,16 +38,16 @@
       <Directory Id="ApplicationProgramsFolder" Name="FolderSync" />
     </StandardDirectory>
 
-    <!-- Desktop application files -->
-    <ComponentGroup Id="DesktopFiles" Directory="APPFOLDER">
+    <!-- Manually authored desktop files (not harvested) -->
+    <ComponentGroup Id="ManualDesktopFiles" Directory="APPFOLDER">
       <!-- WiX service configuration script -->
       <Component Id="ConfigureWiXServiceScript" Guid="F1000000-0000-4000-8000-000000000001">
         <File Source="$(var.ProjectDir)Configure-WiX-Service.ps1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <!-- Worker dependencies -->
-    <ComponentGroup Id="WorkerFiles" Directory="WORKERFOLDER">
+    <!-- Manually authored worker files (not harvested) -->
+    <ComponentGroup Id="ManualWorkerFiles" Directory="WORKERFOLDER">
       <Component Id="WorkerAppsettings"
                  Guid="B1000000-0000-4000-8000-000000000002"
                  NeverOverwrite="yes">
@@ -60,7 +61,7 @@
       </Component>
     </ComponentGroup>
 
-    <!-- Windows Service -->
+    <!-- Windows Service (worker exe excluded from harvesting) -->
     <ComponentGroup Id="Service" Directory="WORKERFOLDER">
       <Component Id="FolderSyncService"
                  Guid="D1000000-0000-4000-8000-000000000001">
